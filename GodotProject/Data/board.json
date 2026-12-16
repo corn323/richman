@@ -1,0 +1,342 @@
+{
+  "tiles": [
+    {
+      "index": 0,
+      "type": "start",
+      "col": 0,
+      "row": 8,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 1,
+      "type": "property",
+      "col": 1,
+      "row": 8,
+      "district": "harbor",
+      "property_id": "1"
+    },
+    {
+      "index": 2,
+      "type": "property",
+      "col": 2,
+      "row": 8,
+      "district": "harbor",
+      "property_id": "2"
+    },
+    {
+      "index": 3,
+      "type": "chance",
+      "col": 3,
+      "row": 8,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 4,
+      "type": "property",
+      "col": 4,
+      "row": 8,
+      "district": "harbor",
+      "property_id": "4"
+    },
+    {
+      "index": 5,
+      "type": "airport",
+      "col": 5,
+      "row": 8,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 6,
+      "type": "property",
+      "col": 6,
+      "row": 8,
+      "district": "oldtown",
+      "property_id": "6"
+    },
+    {
+      "index": 7,
+      "type": "property",
+      "col": 7,
+      "row": 8,
+      "district": "oldtown",
+      "property_id": "7"
+    },
+    {
+      "index": 8,
+      "type": "bank",
+      "col": 8,
+      "row": 8,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 9,
+      "type": "property",
+      "col": 8,
+      "row": 7,
+      "district": "oldtown",
+      "property_id": "9"
+    },
+    {
+      "index": 10,
+      "type": "property",
+      "col": 8,
+      "row": 6,
+      "district": "tech",
+      "property_id": "10"
+    },
+    {
+      "index": 11,
+      "type": "property",
+      "col": 8,
+      "row": 5,
+      "district": "tech",
+      "property_id": "11"
+    },
+    {
+      "index": 12,
+      "type": "destiny",
+      "col": 8,
+      "row": 4,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 13,
+      "type": "property",
+      "col": 8,
+      "row": 3,
+      "district": "tech",
+      "property_id": "13"
+    },
+    {
+      "index": 14,
+      "type": "merchant",
+      "col": 8,
+      "row": 2,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 15,
+      "type": "property",
+      "col": 8,
+      "row": 1,
+      "district": "arts",
+      "property_id": "15"
+    },
+    {
+      "index": 16,
+      "type": "jail",
+      "col": 8,
+      "row": 0,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 17,
+      "type": "property",
+      "col": 7,
+      "row": 0,
+      "district": "arts",
+      "property_id": "17"
+    },
+    {
+      "index": 18,
+      "type": "property",
+      "col": 6,
+      "row": 0,
+      "district": "arts",
+      "property_id": "18"
+    },
+    {
+      "index": 19,
+      "type": "chance",
+      "col": 5,
+      "row": 0,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 20,
+      "type": "property",
+      "col": 4,
+      "row": 0,
+      "district": "green",
+      "property_id": "20"
+    },
+    {
+      "index": 21,
+      "type": "hospital",
+      "col": 3,
+      "row": 0,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 22,
+      "type": "property",
+      "col": 2,
+      "row": 0,
+      "district": "green",
+      "property_id": "22"
+    },
+    {
+      "index": 23,
+      "type": "property",
+      "col": 1,
+      "row": 0,
+      "district": "green",
+      "property_id": "23"
+    },
+    {
+      "index": 24,
+      "type": "island",
+      "col": 0,
+      "row": 0,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 25,
+      "type": "property",
+      "col": 0,
+      "row": 1,
+      "district": "skyline",
+      "property_id": "25"
+    },
+    {
+      "index": 26,
+      "type": "property",
+      "col": 0,
+      "row": 2,
+      "district": "skyline",
+      "property_id": "26"
+    },
+    {
+      "index": 27,
+      "type": "tax",
+      "col": 0,
+      "row": 3,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 28,
+      "type": "property",
+      "col": 0,
+      "row": 4,
+      "district": "skyline",
+      "property_id": "28"
+    },
+    {
+      "index": 29,
+      "type": "rest",
+      "col": 0,
+      "row": 5,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 30,
+      "type": "chance",
+      "col": 0,
+      "row": 6,
+      "district": "",
+      "property_id": ""
+    },
+    {
+      "index": 31,
+      "type": "destiny",
+      "col": 0,
+      "row": 7,
+      "district": "",
+      "property_id": ""
+    }
+  ],
+  "districts": [
+    {
+      "id": "harbor",
+      "name_key": "district.harbor.name",
+      "color": "#E8634A",
+      "tiles": [
+        1,
+        2,
+        4
+      ],
+      "entry_tile": 1,
+      "landmark_asset_id": "prop_landmark_harbor"
+    },
+    {
+      "id": "oldtown",
+      "name_key": "district.oldtown.name",
+      "color": "#D9942E",
+      "tiles": [
+        6,
+        7,
+        9
+      ],
+      "entry_tile": 6,
+      "landmark_asset_id": "prop_landmark_oldtown"
+    },
+    {
+      "id": "tech",
+      "name_key": "district.tech.name",
+      "color": "#2F8FD8",
+      "tiles": [
+        10,
+        11,
+        13
+      ],
+      "entry_tile": 10,
+      "landmark_asset_id": "prop_landmark_tech"
+    },
+    {
+      "id": "arts",
+      "name_key": "district.arts.name",
+      "color": "#8B5FBF",
+      "tiles": [
+        15,
+        17,
+        18
+      ],
+      "entry_tile": 15,
+      "landmark_asset_id": "prop_landmark_arts"
+    },
+    {
+      "id": "green",
+      "name_key": "district.green.name",
+      "color": "#4FA65B",
+      "tiles": [
+        20,
+        22,
+        23
+      ],
+      "entry_tile": 20,
+      "landmark_asset_id": "prop_landmark_green"
+    },
+    {
+      "id": "skyline",
+      "name_key": "district.skyline.name",
+      "color": "#E8B53A",
+      "tiles": [
+        25,
+        26,
+        28
+      ],
+      "entry_tile": 25,
+      "landmark_asset_id": "prop_landmark_skyline"
+    }
+  ],
+  "airport_destinations": [
+    1,
+    6,
+    10,
+    15,
+    20,
+    25
+  ]
+}

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://boardsceneambient"]
+
+[ext_resource type="Script" path="res://assets_board/board_ambient.gd" id="1"]
+
+[node name="BoardSceneAmbient" type="Node3D"]
+script = ExtResource("1")

@@ -1,0 +1,49 @@
+# Richman — Godot 4.x GDScript project (formal project: GodotProject/)
+# Godot-generated data (resource .import sidecars ARE tracked for reproducible CI import)
+.godot/
+GodotProject/.godot/
+GodotProject/build/
+GodotProject/export_templates/
+
+# Build / test output
+[Bb]in/
+[Oo]bj/
+__pycache__/
+*.pyc
+*.pyo
+TestResults/
+coverage/
+artifacts/
+GodotProject/artifacts/
+SimulationResults.csv
+
+# Legacy Unity folders (kept ignored if present on disk; no longer tracked)
+[Ll]ibrary/
+[Tt]emp/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Bb]uilds/
+
+# IDE / OS / local settings
+.vs/
+.idea/
+.vscode/
+*.user
+*.userprefs
+*.suo
+*.sln.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets / local environment (never commit)
+.env
+.env.*
+!.env.example
+
+# Local-only development brief; keep out of repository history.
+GOAL.md
+
+# OpenCode config / skills / subagent definitions: local-only, never uploaded
+# (user decision 2026-12-16). Files stay on disk; nothing under .opencode/ is tracked.
+.opencode/

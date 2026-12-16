@@ -1,0 +1,52 @@
+{
+  "items": [
+    {
+      "id": "escape_pass",
+      "name_key": "item.escape_pass.name",
+      "desc_key": "item.escape_pass.desc",
+      "price": 160,
+      "timing": "detained_escape",
+      "asset_id": "prop_merchant_item_escape_pass"
+    },
+    {
+      "id": "loaded_dice",
+      "name_key": "item.loaded_dice.name",
+      "desc_key": "item.loaded_dice.desc",
+      "price": 120,
+      "timing": "idle",
+      "asset_id": "prop_merchant_item_loaded_dice"
+    },
+    {
+      "id": "teleport_ticket",
+      "name_key": "item.teleport_ticket.name",
+      "desc_key": "item.teleport_ticket.desc",
+      "price": 150,
+      "timing": "action",
+      "asset_id": "prop_merchant_item_teleport_ticket"
+    },
+    {
+      "id": "shield_token",
+      "name_key": "item.shield_token.name",
+      "desc_key": "item.shield_token.desc",
+      "price": 140,
+      "timing": "idle",
+      "asset_id": "prop_merchant_item_shield_token"
+    },
+    {
+      "id": "salary_coupon",
+      "name_key": "item.salary_coupon.name",
+      "desc_key": "item.salary_coupon.desc",
+      "price": 130,
+      "timing": "idle",
+      "asset_id": "prop_merchant_item_salary_coupon"
+    },
+    {
+      "id": "lucky_charm",
+      "name_key": "item.lucky_charm.name",
+      "desc_key": "item.lucky_charm.desc",
+      "price": 110,
+      "timing": "idle",
+      "asset_id": "prop_merchant_item_lucky_charm"
+    }
+  ]
+}

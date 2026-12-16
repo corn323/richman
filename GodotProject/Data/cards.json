@@ -1,0 +1,299 @@
+{
+  "cards": [
+    {
+      "id": "chance_bank_dividend",
+      "deck": "chance",
+      "negative": false,
+      "title_key": "card.chance_bank_dividend.title",
+      "desc_key": "card.chance_bank_dividend.desc",
+      "effect": {
+        "type": "gain_money",
+        "amount": 60
+      }
+    },
+    {
+      "id": "chance_street_performance",
+      "deck": "chance",
+      "negative": false,
+      "title_key": "card.chance_street_performance.title",
+      "desc_key": "card.chance_street_performance.desc",
+      "effect": {
+        "type": "gain_money",
+        "amount": 40
+      }
+    },
+    {
+      "id": "chance_old_friend",
+      "deck": "chance",
+      "negative": false,
+      "title_key": "card.chance_old_friend.title",
+      "desc_key": "card.chance_old_friend.desc",
+      "effect": {
+        "type": "gain_money",
+        "amount": 50
+      }
+    },
+    {
+      "id": "chance_charity",
+      "deck": "chance",
+      "negative": true,
+      "title_key": "card.chance_charity.title",
+      "desc_key": "card.chance_charity.desc",
+      "effect": {
+        "type": "lose_money",
+        "amount": 50
+      }
+    },
+    {
+      "id": "chance_tax_audit",
+      "deck": "chance",
+      "negative": true,
+      "title_key": "card.chance_tax_audit.title",
+      "desc_key": "card.chance_tax_audit.desc",
+      "effect": {
+        "type": "lose_money",
+        "amount": 100
+      }
+    },
+    {
+      "id": "chance_court_summons",
+      "deck": "chance",
+      "negative": true,
+      "title_key": "card.chance_court_summons.title",
+      "desc_key": "card.chance_court_summons.desc",
+      "effect": {
+        "type": "go_to_jail"
+      }
+    },
+    {
+      "id": "chance_shortcut",
+      "deck": "chance",
+      "negative": false,
+      "title_key": "card.chance_shortcut.title",
+      "desc_key": "card.chance_shortcut.desc",
+      "effect": {
+        "type": "move_forward",
+        "steps": 3
+      }
+    },
+    {
+      "id": "chance_detour",
+      "deck": "chance",
+      "negative": false,
+      "title_key": "card.chance_detour.title",
+      "desc_key": "card.chance_detour.desc",
+      "effect": {
+        "type": "move_forward",
+        "steps": 2
+      }
+    },
+    {
+      "id": "chance_house_repair",
+      "deck": "chance",
+      "negative": true,
+      "title_key": "card.chance_house_repair.title",
+      "desc_key": "card.chance_house_repair.desc",
+      "effect": {
+        "type": "repair_fee",
+        "per_level": 25
+      }
+    },
+    {
+      "id": "chance_dinner_split",
+      "deck": "chance",
+      "negative": true,
+      "title_key": "card.chance_dinner_split.title",
+      "desc_key": "card.chance_dinner_split.desc",
+      "effect": {
+        "type": "pay_each",
+        "amount": 25
+      }
+    },
+    {
+      "id": "chance_mystery_gift",
+      "deck": "chance",
+      "negative": false,
+      "title_key": "card.chance_mystery_gift.title",
+      "desc_key": "card.chance_mystery_gift.desc",
+      "effect": {
+        "type": "gain_item",
+        "item_id": "random"
+      }
+    },
+    {
+      "id": "chance_choice_tip",
+      "deck": "chance",
+      "negative": false,
+      "title_key": "card.chance_choice_tip.title",
+      "desc_key": "card.chance_choice_tip.desc",
+      "effect": {
+        "type": "choice",
+        "options": [
+          {
+            "id": "cash",
+            "title_key": "card.chance_choice_tip.choice.cash.title",
+            "effect": {
+              "type": "gain_money",
+              "amount": 70
+            }
+          },
+          {
+            "id": "item",
+            "title_key": "card.chance_choice_tip.choice.item.title",
+            "effect": {
+              "type": "gain_item",
+              "item_id": "loaded_dice"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "destiny_payday",
+      "deck": "destiny",
+      "negative": false,
+      "title_key": "card.destiny_payday.title",
+      "desc_key": "card.destiny_payday.desc",
+      "effect": {
+        "type": "gain_money",
+        "amount": 100
+      }
+    },
+    {
+      "id": "destiny_found_wallet",
+      "deck": "destiny",
+      "negative": false,
+      "title_key": "card.destiny_found_wallet.title",
+      "desc_key": "card.destiny_found_wallet.desc",
+      "effect": {
+        "type": "gain_money",
+        "amount": 45
+      }
+    },
+    {
+      "id": "destiny_community_award",
+      "deck": "destiny",
+      "negative": false,
+      "title_key": "card.destiny_community_award.title",
+      "desc_key": "card.destiny_community_award.desc",
+      "effect": {
+        "type": "gain_money",
+        "amount": 90
+      }
+    },
+    {
+      "id": "destiny_inheritance",
+      "deck": "destiny",
+      "negative": false,
+      "title_key": "card.destiny_inheritance.title",
+      "desc_key": "card.destiny_inheritance.desc",
+      "effect": {
+        "type": "gain_money",
+        "amount": 150
+      }
+    },
+    {
+      "id": "destiny_poor_harvest",
+      "deck": "destiny",
+      "negative": true,
+      "title_key": "card.destiny_poor_harvest.title",
+      "desc_key": "card.destiny_poor_harvest.desc",
+      "effect": {
+        "type": "lose_money",
+        "amount": 80
+      }
+    },
+    {
+      "id": "destiny_late_fee",
+      "deck": "destiny",
+      "negative": true,
+      "title_key": "card.destiny_late_fee.title",
+      "desc_key": "card.destiny_late_fee.desc",
+      "effect": {
+        "type": "lose_money",
+        "amount": 60
+      }
+    },
+    {
+      "id": "destiny_shipwreck",
+      "deck": "destiny",
+      "negative": true,
+      "title_key": "card.destiny_shipwreck.title",
+      "desc_key": "card.destiny_shipwreck.desc",
+      "effect": {
+        "type": "go_to_island"
+      }
+    },
+    {
+      "id": "destiny_health_check",
+      "deck": "destiny",
+      "negative": true,
+      "title_key": "card.destiny_health_check.title",
+      "desc_key": "card.destiny_health_check.desc",
+      "effect": {
+        "type": "go_to_hospital"
+      }
+    },
+    {
+      "id": "destiny_road_repair",
+      "deck": "destiny",
+      "negative": true,
+      "title_key": "card.destiny_road_repair.title",
+      "desc_key": "card.destiny_road_repair.desc",
+      "effect": {
+        "type": "repair_fee",
+        "per_level": 40
+      }
+    },
+    {
+      "id": "destiny_street_fund",
+      "deck": "destiny",
+      "negative": true,
+      "title_key": "card.destiny_street_fund.title",
+      "desc_key": "card.destiny_street_fund.desc",
+      "effect": {
+        "type": "pay_each",
+        "amount": 30
+      }
+    },
+    {
+      "id": "destiny_lucky_detour",
+      "deck": "destiny",
+      "negative": false,
+      "title_key": "card.destiny_lucky_detour.title",
+      "desc_key": "card.destiny_lucky_detour.desc",
+      "effect": {
+        "type": "move_forward",
+        "steps": 4
+      }
+    },
+    {
+      "id": "destiny_choice_trip",
+      "deck": "destiny",
+      "negative": false,
+      "title_key": "card.destiny_choice_trip.title",
+      "desc_key": "card.destiny_choice_trip.desc",
+      "effect": {
+        "type": "choice",
+        "options": [
+          {
+            "id": "travel",
+            "title_key": "card.destiny_choice_trip.choice.travel.title",
+            "effect": {
+              "type": "move_forward",
+              "steps": 5
+            }
+          },
+          {
+            "id": "stay",
+            "title_key": "card.destiny_choice_trip.choice.stay.title",
+            "effect": {
+              "type": "gain_money",
+              "amount": 40
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

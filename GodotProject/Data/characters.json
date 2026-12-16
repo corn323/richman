@@ -1,0 +1,604 @@
+{
+  "characters": [
+    {
+      "id": "agent",
+      "number": 1,
+      "name_key": "character.agent.name",
+      "title_key": "character.agent.title",
+      "desc_key": "character.agent.desc",
+      "color": "#E8634A",
+      "passive": {
+        "id": "agent_buy_discount",
+        "desc_key": "skill.agent.passive.desc"
+      },
+      "active": {
+        "id": "agent_active",
+        "name_key": "skill.agent.active.name",
+        "desc_key": "skill.agent.active.desc",
+        "cooldown": 4,
+        "uses": 3,
+        "timing": "action",
+        "params": []
+      },
+      "model_asset_id": "char_01_agent",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "banker",
+      "number": 2,
+      "name_key": "character.banker.name",
+      "title_key": "character.banker.title",
+      "desc_key": "character.banker.desc",
+      "color": "#243B55",
+      "passive": {
+        "id": "banker_terms",
+        "desc_key": "skill.banker.passive.desc"
+      },
+      "active": {
+        "id": "banker_active",
+        "name_key": "skill.banker.active.name",
+        "desc_key": "skill.banker.active.desc",
+        "cooldown": 7,
+        "uses": 2,
+        "timing": "idle_detained",
+        "params": []
+      },
+      "model_asset_id": "char_02_banker",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "vendor",
+      "number": 3,
+      "name_key": "character.vendor.name",
+      "title_key": "character.vendor.title",
+      "desc_key": "character.vendor.desc",
+      "color": "#E8634A",
+      "passive": {
+        "id": "vendor_own_bonus",
+        "desc_key": "skill.vendor.passive.desc"
+      },
+      "active": {
+        "id": "vendor_active",
+        "name_key": "skill.vendor.active.name",
+        "desc_key": "skill.vendor.active.desc",
+        "cooldown": 4,
+        "uses": 3,
+        "timing": "action",
+        "params": []
+      },
+      "model_asset_id": "char_03_vendor",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "investor",
+      "number": 4,
+      "name_key": "character.investor.name",
+      "title_key": "character.investor.title",
+      "desc_key": "character.investor.desc",
+      "color": "#E8B53A",
+      "passive": {
+        "id": "investor_salary",
+        "desc_key": "skill.investor.passive.desc"
+      },
+      "active": {
+        "id": "investor_active",
+        "name_key": "skill.investor.active.name",
+        "desc_key": "skill.investor.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "district_id"
+        ]
+      },
+      "model_asset_id": "char_04_investor",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "architect",
+      "number": 5,
+      "name_key": "character.architect.name",
+      "title_key": "character.architect.title",
+      "desc_key": "character.architect.desc",
+      "color": "#2F8FD8",
+      "passive": {
+        "id": "architect_discount",
+        "desc_key": "skill.architect.passive.desc"
+      },
+      "active": {
+        "id": "architect_active",
+        "name_key": "skill.architect.active.name",
+        "desc_key": "skill.architect.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "property_id"
+        ]
+      },
+      "model_asset_id": "char_05_architect",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "plumber",
+      "number": 6,
+      "name_key": "character.plumber.name",
+      "title_key": "character.plumber.title",
+      "desc_key": "character.plumber.desc",
+      "color": "#2F8FD8",
+      "passive": {
+        "id": "plumber_repair",
+        "desc_key": "skill.plumber.passive.desc"
+      },
+      "active": {
+        "id": "plumber_active",
+        "name_key": "skill.plumber.active.name",
+        "desc_key": "skill.plumber.active.desc",
+        "cooldown": 5,
+        "uses": 3,
+        "timing": "action",
+        "params": []
+      },
+      "model_asset_id": "char_06_plumber",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "farmer",
+      "number": 7,
+      "name_key": "character.farmer.name",
+      "title_key": "character.farmer.title",
+      "desc_key": "character.farmer.desc",
+      "color": "#4FA65B",
+      "passive": {
+        "id": "farmer_salary",
+        "desc_key": "skill.farmer.passive.desc"
+      },
+      "active": {
+        "id": "farmer_active",
+        "name_key": "skill.farmer.active.name",
+        "desc_key": "skill.farmer.active.desc",
+        "cooldown": 5,
+        "uses": 3,
+        "timing": "action",
+        "params": []
+      },
+      "model_asset_id": "char_07_farmer",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "designer",
+      "number": 8,
+      "name_key": "character.designer.name",
+      "title_key": "character.designer.title",
+      "desc_key": "character.designer.desc",
+      "color": "#E8C7D8",
+      "passive": {
+        "id": "designer_rent",
+        "desc_key": "skill.designer.passive.desc"
+      },
+      "active": {
+        "id": "designer_active",
+        "name_key": "skill.designer.active.name",
+        "desc_key": "skill.designer.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "property_id"
+        ]
+      },
+      "model_asset_id": "char_08_designer",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "pilot",
+      "number": 9,
+      "name_key": "character.pilot.name",
+      "title_key": "character.pilot.title",
+      "desc_key": "character.pilot.desc",
+      "color": "#2F8FD8",
+      "passive": {
+        "id": "pilot_facility",
+        "desc_key": "skill.pilot.passive.desc"
+      },
+      "active": {
+        "id": "pilot_active",
+        "name_key": "skill.pilot.active.name",
+        "desc_key": "skill.pilot.active.desc",
+        "cooldown": 7,
+        "uses": 2,
+        "timing": "waiting_roll_move",
+        "params": [
+          "tile_index"
+        ]
+      },
+      "model_asset_id": "char_09_pilot",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "taxi_driver",
+      "number": 10,
+      "name_key": "character.taxi_driver.name",
+      "title_key": "character.taxi_driver.title",
+      "desc_key": "character.taxi_driver.desc",
+      "color": "#E8B53A",
+      "passive": {
+        "id": "taxi_low_roll",
+        "desc_key": "skill.taxi_driver.passive.desc"
+      },
+      "active": {
+        "id": "taxi_driver_active",
+        "name_key": "skill.taxi_driver.active.name",
+        "desc_key": "skill.taxi_driver.active.desc",
+        "cooldown": 4,
+        "uses": 3,
+        "timing": "waiting_roll_move",
+        "params": [
+          "steps"
+        ]
+      },
+      "model_asset_id": "char_10_taxi_driver",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "postman",
+      "number": 11,
+      "name_key": "character.postman.name",
+      "title_key": "character.postman.title",
+      "desc_key": "character.postman.desc",
+      "color": "#4FA65B",
+      "passive": {
+        "id": "postman_salary",
+        "desc_key": "skill.postman.passive.desc"
+      },
+      "active": {
+        "id": "postman_active",
+        "name_key": "skill.postman.active.name",
+        "desc_key": "skill.postman.active.desc",
+        "cooldown": 5,
+        "uses": 3,
+        "timing": "action",
+        "params": []
+      },
+      "model_asset_id": "char_11_postman",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "tour_guide",
+      "number": 12,
+      "name_key": "character.tour_guide.name",
+      "title_key": "character.tour_guide.title",
+      "desc_key": "character.tour_guide.desc",
+      "color": "#2F8FD8",
+      "passive": {
+        "id": "tour_guide_facility",
+        "desc_key": "skill.tour_guide.passive.desc"
+      },
+      "active": {
+        "id": "tour_guide_active",
+        "name_key": "skill.tour_guide.active.name",
+        "desc_key": "skill.tour_guide.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "waiting_roll_move",
+        "params": []
+      },
+      "model_asset_id": "char_12_tour_guide",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "chef",
+      "number": 13,
+      "name_key": "character.chef.name",
+      "title_key": "character.chef.title",
+      "desc_key": "character.chef.desc",
+      "color": "#D9942E",
+      "passive": {
+        "id": "chef_own_bonus",
+        "desc_key": "skill.chef.passive.desc"
+      },
+      "active": {
+        "id": "chef_active",
+        "name_key": "skill.chef.active.name",
+        "desc_key": "skill.chef.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": []
+      },
+      "model_asset_id": "char_13_chef",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "musician",
+      "number": 14,
+      "name_key": "character.musician.name",
+      "title_key": "character.musician.title",
+      "desc_key": "character.musician.desc",
+      "color": "#8B5FBF",
+      "passive": {
+        "id": "musician_tip",
+        "desc_key": "skill.musician.passive.desc"
+      },
+      "active": {
+        "id": "musician_active",
+        "name_key": "skill.musician.active.name",
+        "desc_key": "skill.musician.active.desc",
+        "cooldown": 5,
+        "uses": 3,
+        "timing": "action",
+        "params": []
+      },
+      "model_asset_id": "char_14_musician",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "photographer",
+      "number": 15,
+      "name_key": "character.photographer.name",
+      "title_key": "character.photographer.title",
+      "desc_key": "character.photographer.desc",
+      "color": "#D9942E",
+      "passive": {
+        "id": "photographer_facility",
+        "desc_key": "skill.photographer.passive.desc"
+      },
+      "active": {
+        "id": "photographer_active",
+        "name_key": "skill.photographer.active.name",
+        "desc_key": "skill.photographer.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "target_player_id"
+        ]
+      },
+      "model_asset_id": "char_15_photographer",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "painter",
+      "number": 16,
+      "name_key": "character.painter.name",
+      "title_key": "character.painter.title",
+      "desc_key": "character.painter.desc",
+      "color": "#E8C7D8",
+      "passive": {
+        "id": "painter_rent",
+        "desc_key": "skill.painter.passive.desc"
+      },
+      "active": {
+        "id": "painter_active",
+        "name_key": "skill.painter.active.name",
+        "desc_key": "skill.painter.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "property_id"
+        ]
+      },
+      "model_asset_id": "char_16_painter",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "firefighter",
+      "number": 17,
+      "name_key": "character.firefighter.name",
+      "title_key": "character.firefighter.title",
+      "desc_key": "character.firefighter.desc",
+      "color": "#E8634A",
+      "passive": {
+        "id": "firefighter_detention",
+        "desc_key": "skill.firefighter.passive.desc"
+      },
+      "active": {
+        "id": "firefighter_active",
+        "name_key": "skill.firefighter.active.name",
+        "desc_key": "skill.firefighter.active.desc",
+        "cooldown": 5,
+        "uses": 3,
+        "timing": "release",
+        "params": []
+      },
+      "model_asset_id": "char_17_firefighter",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "doctor",
+      "number": 18,
+      "name_key": "character.doctor.name",
+      "title_key": "character.doctor.title",
+      "desc_key": "character.doctor.desc",
+      "color": "#4FA65B",
+      "passive": {
+        "id": "doctor_rent",
+        "desc_key": "skill.doctor.passive.desc"
+      },
+      "active": {
+        "id": "doctor_active",
+        "name_key": "skill.doctor.active.name",
+        "desc_key": "skill.doctor.active.desc",
+        "cooldown": 7,
+        "uses": 2,
+        "timing": "idle",
+        "params": []
+      },
+      "model_asset_id": "char_18_doctor",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "police",
+      "number": 19,
+      "name_key": "character.police.name",
+      "title_key": "character.police.title",
+      "desc_key": "character.police.desc",
+      "color": "#243B55",
+      "passive": {
+        "id": "police_immune",
+        "desc_key": "skill.police.passive.desc"
+      },
+      "active": {
+        "id": "police_active",
+        "name_key": "skill.police.active.name",
+        "desc_key": "skill.police.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "target_player_id"
+        ]
+      },
+      "model_asset_id": "char_19_police",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "lawyer",
+      "number": 20,
+      "name_key": "character.lawyer.name",
+      "title_key": "character.lawyer.title",
+      "desc_key": "character.lawyer.desc",
+      "color": "#D9942E",
+      "passive": {
+        "id": "lawyer_surcharge",
+        "desc_key": "skill.lawyer.passive.desc"
+      },
+      "active": {
+        "id": "lawyer_active",
+        "name_key": "skill.lawyer.active.name",
+        "desc_key": "skill.lawyer.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "property_id"
+        ]
+      },
+      "model_asset_id": "char_20_lawyer",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "magician",
+      "number": 21,
+      "name_key": "character.magician.name",
+      "title_key": "character.magician.title",
+      "desc_key": "character.magician.desc",
+      "color": "#8B5FBF",
+      "passive": {
+        "id": "magician_card",
+        "desc_key": "skill.magician.passive.desc"
+      },
+      "active": {
+        "id": "magician_active",
+        "name_key": "skill.magician.active.name",
+        "desc_key": "skill.magician.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "target_player_id"
+        ]
+      },
+      "model_asset_id": "char_21_magician",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "fortune_teller",
+      "number": 22,
+      "name_key": "character.fortune_teller.name",
+      "title_key": "character.fortune_teller.title",
+      "desc_key": "character.fortune_teller.desc",
+      "color": "#8B5FBF",
+      "passive": {
+        "id": "fortune_redraw",
+        "desc_key": "skill.fortune_teller.passive.desc"
+      },
+      "active": {
+        "id": "fortune_teller_active",
+        "name_key": "skill.fortune_teller.active.name",
+        "desc_key": "skill.fortune_teller.active.desc",
+        "cooldown": 5,
+        "uses": 3,
+        "timing": "idle",
+        "params": []
+      },
+      "model_asset_id": "char_22_fortune_teller",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "hacker",
+      "number": 23,
+      "name_key": "character.hacker.name",
+      "title_key": "character.hacker.title",
+      "desc_key": "character.hacker.desc",
+      "color": "#4FA65B",
+      "passive": {
+        "id": "hacker_cooldown",
+        "desc_key": "skill.hacker.passive.desc"
+      },
+      "active": {
+        "id": "hacker_active",
+        "name_key": "skill.hacker.active.name",
+        "desc_key": "skill.hacker.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "target_player_id"
+        ]
+      },
+      "model_asset_id": "char_23_hacker",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    },
+    {
+      "id": "thief",
+      "number": 24,
+      "name_key": "character.thief.name",
+      "title_key": "character.thief.title",
+      "desc_key": "character.thief.desc",
+      "color": "#243B55",
+      "passive": {
+        "id": "thief_steal",
+        "desc_key": "skill.thief.passive.desc"
+      },
+      "active": {
+        "id": "thief_active",
+        "name_key": "skill.thief.active.name",
+        "desc_key": "skill.thief.active.desc",
+        "cooldown": 6,
+        "uses": 3,
+        "timing": "action",
+        "params": [
+          "target_player_id"
+        ]
+      },
+      "model_asset_id": "char_24_thief",
+      "model_rigged": true,
+      "model_source": "MuseBot:richman-asset-pack-v2/godot-characters/models_richman (Quaternius UAL rig + ual_* clips)"
+    }
+  ]
+}

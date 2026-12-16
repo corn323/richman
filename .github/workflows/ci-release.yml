@@ -1,0 +1,188 @@
+name: Richman CI and Windows Release
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  validate:
+    name: GDScript Tests and Simulation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download Godot editor
+        run: |
+          set -euo pipefail
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}_linux.x86_64"
+          echo "GODOT_BIN=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Import Godot resources
+        run: '"$GODOT_BIN" --headless --editor --path GodotProject --import --quit'
+
+      - name: Run GDScript unit and integration tests
+        run: '"$GODOT_BIN" --headless --path GodotProject --script res://Tests/run_tests.gd'
+
+      - name: Run localization key check
+        run: '"$GODOT_BIN" --headless --path GodotProject --script res://Tools/check_localization.gd'
+
+      - name: Run 1,000-game simulation
+        run: '"$GODOT_BIN" --headless --path GodotProject --script res://Tests/run_simulation.gd -- --games=1000 --seed=20261216'
+
+      - name: Upload simulation artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: richman-simulation
+          path: artifacts/simulation/
+          if-no-files-found: warn
+          retention-days: 14
+
+  windows-playtest:
+    name: Export and smoke test Windows build
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+    needs: validate
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download Godot editor and export templates
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP "richman-godot"
+          $editorZip = Join-Path $work "godot-win64.zip"
+          $templatesZip = Join-Path $work "godot-templates.zip"
+          $editorDir = Join-Path $work "editor"
+          $templateDir = Join-Path $work "templates"
+          New-Item -ItemType Directory -Force -Path $work, $editorDir, $templateDir | Out-Null
+          Invoke-WebRequest "https://github.com/godotengine/godot-builds/releases/download/$env:GODOT_VERSION/Godot_v$($env:GODOT_VERSION)_win64.exe.zip" -OutFile $editorZip
+          Invoke-WebRequest "https://github.com/godotengine/godot-builds/releases/download/$env:GODOT_VERSION/Godot_v$($env:GODOT_VERSION)_export_templates.tpz" -OutFile $templatesZip
+          Expand-Archive -LiteralPath $editorZip -DestinationPath $editorDir -Force
+          Expand-Archive -LiteralPath $templatesZip -DestinationPath $templateDir -Force
+          $godotCandidates = @(Get-ChildItem -LiteralPath $editorDir -Filter "Godot_v$($env:GODOT_VERSION)_win64_console.exe" -File -Recurse)
+          if ($godotCandidates.Count -ne 1) {
+            $godotCandidates = @(Get-ChildItem -LiteralPath $editorDir -Filter "Godot_v$($env:GODOT_VERSION)_win64.exe" -File -Recurse)
+          }
+          if ($godotCandidates.Count -ne 1) { throw "Expected one Godot 4.7.2 editor executable." }
+          $godot = $godotCandidates[0].FullName
+          $installedTemplates = Join-Path $env:APPDATA "Godot\export_templates\4.7.2.stable"
+          New-Item -ItemType Directory -Force -Path $installedTemplates | Out-Null
+          $templateSource = Join-Path $templateDir "templates"
+          if (Test-Path -LiteralPath $templateSource) {
+            Copy-Item -Path (Join-Path $templateSource "*") -Destination $installedTemplates -Recurse -Force
+          } else {
+            Copy-Item -Path (Join-Path $templateDir "*") -Destination $installedTemplates -Recurse -Force
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "GODOT_EXE=$godot"
+
+      - name: Import Godot resources
+        shell: pwsh
+        run: |
+          $godotRun = Start-Process -FilePath $env:GODOT_EXE -ArgumentList @("--headless", "--editor", "--path", "GodotProject", "--import", "--quit") -NoNewWindow -Wait -PassThru
+          if ($godotRun.ExitCode -ne 0) { throw "Godot resource import failed with exit code $($godotRun.ExitCode)." }
+
+      - name: Export Windows x64 game
+        shell: pwsh
+        run: |
+          $projectPath = (Resolve-Path "GodotProject").Path
+          $outputDirectory = Join-Path $projectPath "build\Richman-Windows-x64"
+          $gameExecutable = Join-Path $outputDirectory "Richman.exe"
+          New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
+          $godotRun = Start-Process -FilePath $env:GODOT_EXE -ArgumentList @("--headless", "--path", $projectPath, "--export-release", '"Windows Desktop"', $gameExecutable) -NoNewWindow -Wait -PassThru
+          if ($godotRun.ExitCode -ne 0) { throw "Godot Windows export failed with exit code $($godotRun.ExitCode)." }
+          if (-not (Test-Path -LiteralPath $gameExecutable)) { throw "Godot export did not produce $gameExecutable." }
+
+      - name: Write build info
+        shell: pwsh
+        run: |
+          $out = "GodotProject/build/Richman-Windows-x64"
+          $shortSha = (git rev-parse --short=12 HEAD).Trim()
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "master-$shortSha" }
+          $date = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+          @(
+            "Richman Windows x64",
+            "",
+            "Run Richman.exe to start the game.",
+            "Controls: Space = roll dice, Enter = end turn, Esc = pause, right/middle drag = orbit camera, wheel = zoom, R = reset camera, F = focus current player.",
+            "",
+            "Version: $version",
+            "Git commit: $($env:GITHUB_SHA)",
+            "Build date (UTC): $date",
+            "Godot: 4.7.2 stable",
+            "Target: Windows x86_64"
+          ) | Set-Content -LiteralPath (Join-Path $out "BUILD_INFO.txt") -Encoding utf8
+
+      - name: Smoke test exported game
+        shell: pwsh
+        run: |
+          $gameExecutable = (Resolve-Path "GodotProject/build/Richman-Windows-x64/Richman.exe").Path
+          $stdout = Join-Path $env:RUNNER_TEMP "richman-smoke.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "richman-smoke.stderr.log"
+          $gameRun = Start-Process -FilePath $gameExecutable -ArgumentList @("--headless", "--quit-after", "3") -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          if (-not $gameRun.WaitForExit(120000)) {
+            $gameRun.Kill($true)
+            throw "Exported game smoke test timed out after 120 seconds."
+          }
+          if ($gameRun.ExitCode -ne 0) {
+            $diagnostic = @((Get-Content -LiteralPath $stdout -Tail 30 -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath $stderr -Tail 30 -ErrorAction SilentlyContinue)) -join "`n"
+            throw "Exported game smoke test failed with exit code $($gameRun.ExitCode). Output: $diagnostic"
+          }
+
+      - name: Package and verify ZIP
+        shell: pwsh
+        run: |
+          $out = "GodotProject/build/Richman-Windows-x64"
+          $zip = "Richman-Windows-x64.zip"
+          Compress-Archive -Path (Join-Path $out "*") -DestinationPath $zip -Force
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
+          try {
+            $entries = @($archive.Entries | ForEach-Object FullName)
+            foreach ($required in @("Richman.exe", "BUILD_INFO.txt")) {
+              if ($entries -notcontains $required) { throw "Windows ZIP is missing $required." }
+            }
+          } finally { $archive.Dispose() }
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Richman-Windows-x64
+          path: Richman-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-release:
+    name: Publish tagged GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: windows-playtest
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Check out source and tag
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download verified Windows artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: Richman-Windows-x64
+
+      - name: Create GitHub Release with ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" Richman-Windows-x64.zip --verify-tag --generate-notes --title "${GITHUB_REF_NAME}"

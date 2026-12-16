@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://richman_anim_check"]
+
+[ext_resource type="Script" path="res://richman_anim_check.gd" id="1"]
+
+[node name="RichmanAnimCheck" type="Node3D"]
+script = ExtResource("1")

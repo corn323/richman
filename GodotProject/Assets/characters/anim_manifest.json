@@ -1,0 +1,347 @@
+{
+  "01_real_estate_agent.glb": {
+    "prof": "房仲",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Interact=Special"
+    ]
+  },
+  "02_banker.glb": {
+    "prof": "銀行家",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Chest_Open=Special"
+    ]
+  },
+  "03_night_market_vendor.glb": {
+    "prof": "夜市攤主",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Interact=Special"
+    ]
+  },
+  "04_investor.glb": {
+    "prof": "投資客",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Idle_TalkingPhone_Loop=Special"
+    ]
+  },
+  "05_architect.glb": {
+    "prof": "建築師",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "PickUp_Table=Special"
+    ]
+  },
+  "06_plumber_electrician.glb": {
+    "prof": "水電師傅",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Fixing_Kneeling=Special",
+      "PickUp_Table=Special2"
+    ]
+  },
+  "07_farmer.glb": {
+    "prof": "農夫",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "TreeChopping_Loop=Special"
+    ]
+  },
+  "08_interior_designer.glb": {
+    "prof": "室內設計師",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Idle_Talking_Loop=Special"
+    ]
+  },
+  "09_pilot.glb": {
+    "prof": "飛行員",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Jump_Start=Special",
+      "Jump_Loop=SpecialMid",
+      "Jump_Land=Special2"
+    ]
+  },
+  "10_taxi_driver.glb": {
+    "prof": "計程車司機",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Driving_Loop=Special"
+    ]
+  },
+  "11_post_carrier.glb": {
+    "prof": "郵差",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Walk_Carry_Loop=Special"
+    ]
+  },
+  "12_tour_guide.glb": {
+    "prof": "導遊",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Idle_Rail_Call=Special"
+    ]
+  },
+  "13_chef.glb": {
+    "prof": "廚師",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Consume=Special"
+    ]
+  },
+  "14_street_musician.glb": {
+    "prof": "街頭音樂家",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Dance_Loop=Special"
+    ]
+  },
+  "15_photographer.glb": {
+    "prof": "攝影師",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Pistol_Idle_Loop=Special"
+    ]
+  },
+  "16_painter.glb": {
+    "prof": "畫家",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Interact=Special"
+    ]
+  },
+  "17_firefighter.glb": {
+    "prof": "消防員",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Pistol_Shoot=Special",
+      "Pistol_Idle_Loop=Special2"
+    ]
+  },
+  "18_doctor.glb": {
+    "prof": "醫生",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Interact=Special"
+    ]
+  },
+  "19_police_officer.glb": {
+    "prof": "警察",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Idle_FoldArms_Loop=Special",
+      "Idle_No_Loop=Special2"
+    ]
+  },
+  "20_lawyer.glb": {
+    "prof": "律師",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Idle_Talking_Loop=Special"
+    ]
+  },
+  "21_magician.glb": {
+    "prof": "魔術師",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Spell_Simple_Shoot=Special",
+      "Spell_Simple_Enter=SpecialEnter",
+      "Spell_Simple_Exit=SpecialExit",
+      "Spell_Simple_Idle_Loop=SpecialIdle"
+    ]
+  },
+  "22_fortune_teller.glb": {
+    "prof": "占卜師",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Spell_Simple_Idle_Loop=Special"
+    ]
+  },
+  "23_hacker.glb": {
+    "prof": "駭客",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Sitting_Talking_Loop=Special"
+    ]
+  },
+  "24_thief.glb": {
+    "prof": "小偷",
+    "common": [
+      "Idle_Loop=Idle",
+      "Walk_Loop=Walk",
+      "Sprint_Loop=Run",
+      "Dance_Loop=Victory",
+      "Idle_No_Loop=Defeat",
+      "OverhandThrow=DiceThrow"
+    ],
+    "special": [
+      "Interact=Special",
+      "Crouch_Fwd_Loop=Special2"
+    ]
+  }
+}
