@@ -29,8 +29,8 @@ func _build() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	_panel = PanelContainer.new()
-	_panel.theme_type_variation = "CardPanel"
-	_panel.custom_minimum_size = Vector2(380, 0)
+	_panel.theme_type_variation = "ModalPanel"
+	_panel.custom_minimum_size = Vector2(400, 0)
 	center.add_child(_panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 24)
@@ -45,16 +45,18 @@ func _build() -> void:
 	_title.theme_type_variation = "H2Label"
 	col.add_child(_title)
 	_add(col, "resume", "pause.resume", "PrimaryButton", func() -> void: resume_pressed.emit())
-	_add(col, "save", "pause.save", "", func() -> void: save_pressed.emit())
-	_add(col, "load", "pause.load", "", func() -> void: load_pressed.emit())
-	_add(col, "settings", "pause.settings", "", func() -> void: settings_pressed.emit())
+	_add(col, "save", "pause.save", "SecondaryButton", func() -> void: save_pressed.emit())
+	_add(col, "load", "pause.load", "SecondaryButton", func() -> void: load_pressed.emit())
+	_add(col, "settings", "pause.settings", "SecondaryButton", func() -> void: settings_pressed.emit())
+	col.add_child(HSeparator.new())
 	_add(col, "main_menu", "pause.main_menu", "DangerButton", func() -> void: main_menu_pressed.emit())
 	retranslate()
 
 func _add(parent: Node, id: String, key: String, variation: String, cb: Callable) -> void:
 	var b := Button.new()
-	b.theme_type_variation = variation if variation != "" else "GhostButton"
-	b.custom_minimum_size = Vector2(0, 44)
+	b.theme_type_variation = variation if variation != "" else "SecondaryButton"
+	b.custom_minimum_size = Vector2(0, 48)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	_buttons[id] = {"button": b, "key": key}

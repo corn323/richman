@@ -48,6 +48,7 @@
 
 - 以 Godot 桌面模式（非 headless）啟動遊戲，實際走過：主選單 → 新遊戲（2–4 人、角色選擇、難度）→ 一局真人操作直到 AI 回合與至少一次決策/收租/升級/銀行/商店/交易/卡片/拘留/存檔讀檔/結果畫面（若環境可操作；至少以自動化輸入腳本/測試工具驅動畫面）。
 - 截圖存 `artifacts/screens/*.png`：main_menu、new_game、gameplay_board、property_panel、assets_panel（2.0 資產總覽）、decision_buy、card_drawn、bank_panel、merchant_shop、trade_panel、detained、game_over、save_load、settings（至少 8 張關鍵畫面，1280×720 與 1920×1080 各驗一次，含設定頁三語與 CheckButton hover/focus 文字可讀、資產與地產面板資訊正確、Modal 可由關閉按鈕/Esc（非決策類）/點擊外側關閉）。
+- UI 決策流程測試（2.1，D-037）：`godot --path GodotProject res://Tests/run_ui_decision.tscn`（headless 亦可；CI validate 已納入）。驅動真實 Main 場景/按鈕驗證：分岔選路後舊 decision_id 視窗立即關閉（動畫前）、主線連續買地新窗以新 id 開啟、支線落點、重複觸發與舊 id 延遲訊號被忽略、AI 分岔不留窗（36 項）。解析度驗收至少 1280×720 與 1920×1080（本輪另驗 1600×900、2560×1440），三語各截設定頁檢視。
 - 人工視覺檢查：3D 棋盤在鏡頭下清楚、24 角色可辨識、六區色彩/地標、HUD 不遮擋棋盤中心、繁中文字無截斷/亂碼、按鈕狀態與 phase 一致、動畫佇列不阻斷輸入、無 console error、無過多空白/模板感。所有玩家可見文字需來自 Localization（檢查 en/ja 切換即時生效）。
 - 效能：`godot --path GodotProject -- --benchmark`（桌面模式），記錄 FPS 平均/最低、frame time、draw calls、primitives、video memory、renderer 與執行環境；目標 1920×1080 中階獨顯平均 ≥60 FPS（**Forward Plus**，正式 renderer，見 D-025）；若低於目標需提出優化或如實記錄。headless 測試效能另記。
 

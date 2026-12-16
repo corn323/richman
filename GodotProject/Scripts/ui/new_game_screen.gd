@@ -82,7 +82,12 @@ func _build() -> void:
 	_title = Label.new()
 	_title.theme_type_variation = "TitleLabel"
 	_title.add_theme_font_size_override("font_size", 36)
+	_title.text = L.t("newgame.title")
 	root.add_child(_title)
+	var rule := ColorRect.new()
+	rule.color = UiTheme.BRASS
+	rule.custom_minimum_size = Vector2(52, 4)
+	root.add_child(rule)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 20)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -158,7 +163,8 @@ func _build() -> void:
 	_char_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(_char_scroll)
 	_grid = GridContainer.new()
-	_grid.columns = 4
+	var vw := get_viewport_rect().size.x
+	_grid.columns = 4 if vw >= 1500.0 else (3 if vw >= 1050.0 else 2)
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
@@ -205,6 +211,11 @@ func _add_character_card(cid: String) -> void:
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_theme_constant_override("separation", 0)
 	b.add_child(vb)
+	var stripe := ColorRect.new()
+	stripe.color = Color(str(def.get("color", "#C9962E")))
+	stripe.custom_minimum_size = Vector2(0, 5)
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(stripe)
 	var name_l := Label.new()
 	name_l.text = L.t("character.%s.name" % cid)
 	name_l.add_theme_font_size_override("font_size", 17)

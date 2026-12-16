@@ -191,3 +191,66 @@ SIM_RESULT games=1000/1000 failures=0 elapsed_ms=130237 avg_turns=178.2 avg_comm
 - 實測：匯入 0 錯誤；核心測試 `pass=16895 fail=0`；本地化 `548 referenced keys ALL PASS`（三表各 731 keys）；`verify_musebot_assets failures=0`；`save_load_check ALL PASS`；`check_board_stands tiles=48 failures=0`；1000 場模擬 `games=1000/1000 failures=0`（upgrades=10166、trades=6045/6045、破產 0.026/局；建築師勝率 74/125=59.2%，較 75.2% 收斂但仍居首，屬已知平衡觀察、未改數值）。
 - 桌面截圖（`artifacts/screens/`，不進 Git）：1280×720 與 1920×1080 各跑完整 `--capture`（含 main_menu/new_game/settings 三語/gameplay_board/after_roll/follow_street/property_panel/assets_panel/bank/save_load/trade/fork/decision_buy/airport/game_over/loaded_autosave/save_error），逐張檢查：設定列對齊、CheckButton hover 文字可讀、分岔選項齊全、買地決策含放棄、資產資訊正確。效能 benchmark（1920×1080）：平均 148.9 FPS、最低 84。
 - CI：`.github/workflows/ci-release.yml` 的 validate 新增 MuseBot 素材驗證與 48 格站位檢查兩步；Windows BUILD_INFO 操作說明同步新按鍵配置。Push 後以 GitHub Actions 結果為準（見下方 Git 狀態）。
+
+## 13. 第四輪：Richman 2.1 UI 改版與分岔決策流程修正（2026-12-16）
+
+依使用者 GOAL（基準 `f871a8a`）由單一 Agent 完成；決策見 D-037。使用者回報 2.0 有兩項嚴重問題：分岔選路後視窗未正常關閉、整體 UI 仍不合格。本輪先修生命週期再全面改版 UI，Core/規則/拓撲/存檔/AI 未改。
+
+### 13.1 分岔視窗根本原因與修正
+
+Core 的 `decision_id` 機制本來完整：`_create_pending` 指派 id 並發 `DecisionRequested`、合法命令攜帶 id、`_handle_resolve_decision` 驗證 id 後發 `DecisionResolved`。缺陷全在呈現層：
+
+1. **關窗時機錯誤**：`main._execute_command` 先播完整移動動畫、`_finish_action` 才依面板「名稱」無條件關 decision/buy/airport/card/trade，完全不比對 decision_id。動畫期間舊視窗仍在畫面上且按鈕仍可點，點擊被 `_busy` 守衛靜默吞掉——玩家看到的就是「選了沒反應、視窗不關」。
+2. **同一幀關/開**：連續決策（如選路後落到地產觸發買地）在同一 `_finish_action` 關舊開新，舊按鈕的延遲訊號可能干擾新窗；`_legal_choice` 只依 choice 內容尋找命令，未綁定 decision_id。
+3. **卡牌面板競爭**：`CardDrawn` 在動畫中開卡牌面板，與決策窗互相覆蓋、靠名稱猜測關閉。
+
+修正（`Scripts/ui/panels.gd`、`Scripts/presentation/main.gd`）：
+
+- `GamePanels` 新增決策生命週期 API：`open_decision(state)` 記錄 decision_id/type/player_id；`close_decision(id)` 只關自己的窗（舊 id 事件永不關新窗）；`is_decision_open(id)`；`reconcile_decision(state)` 依 id 對帳（同 id 保留刷新、已解/換新 id 關閉舊窗）。
+- 所有決策按鈕經 `_decision_button` 綁定 decision_id 並寫入 meta（供測試定位）；`emit_decision_choice` 驗證 id 且送出後立即鎖定全部決策按鈕，雙擊/舊窗延遲訊號直接忽略。`_legal_choice` 先比對 decision_id＋玩家再比對 choice。
+- `main._execute_command` 於 Core 成功且取到 events 後，先依 `DecisionResolved` 的 id 關窗、再播動畫；動畫結束 `_finish_action` 只做 reconcile（同 id 原地刷新、資訊面板換新 state），`_maybe_open_decision` 才以新 id 開下一決策。`resolve_decision` 命令到達時再驗一次當前 pending id（舊 id 靜默丟棄，不跳錯誤）。AI 迴圈在每條命令後同樣依 id 關窗，無 AI 決策窗殘留路徑。
+- 卡牌選擇改走 `open_decision`；動畫中的 `CardDrawn` 不再覆寫已開的決策窗。
+
+### 13.2 UI 改版內容
+
+設計系統先行（`Scripts/presentation/ui_theme.gd` 全面重寫）：深石板 `#141E29/#1B2836` 承載 HUD 與選單，暖紙白 `#FCF8EE` 承載閱讀/交易面板（頂部 5px 黃銅邊＋陰影），黃銅 `#C9962E` 只標主操作與關鍵數字，六區色（board 資料）只作地產識別；字階 Title 46/H1 30/H2 24/內文 17/小字 14/註解 13；按鈕 Primary（黃銅）/Secondary（紙）/Ghost（暗面）/Danger 狀態齊全；新增 `CurrentHudPanel`（目前玩家紙面黃銅框）。
+
+- **HUD**：頂部 56px 細條（回合黃銅數字＋回合次序＋骰子＋目前玩家色＋階段）；玩家軌收窄至 274px，卡改色條＋姓名/座位標籤＋現金大字＋淨資產＋地產/道具計數＋負債/拘留/破產狀態，人類技能狀態保留，acted 玩家紙面強調；回合提示改置中膠囊；操作列改「選單｜擲骰/結束（黃銅主按鈕置中）｜更多」——資產/銀行/商店/交易/技能/道具/地產收進 MenuButton（依合法性停用），不再十鈕並排；事件紀錄收窄只顯示最近 5 行，購買/租金/升級/升級解鎖/破產/被動觸發等重要事件明亮顯示，其餘弱化。
+- **資產總覽**：頂部 KPI 列（淨資產大號黃銅 → 現金 → 負債紅 → 地產市值 → 建築投資，權重分明）；依六區分組：區名＋區色方塊＋持有進度晶片＋整區完成徽章＋區市值；每塊地產列有區色條、名稱（進詳情）、建築等級點（3 段 pip）、目前租金（整區時含 +50% 顯示）、市值、抵押/未解鎖晶片、定位鈕。
+- **地產詳情**：頭部晶片列（區名/G Lv pip/抵押/保護/租金加成）＋大標題；區持有進度改分段色塊；擁有者行；五項金額統計（價/升級費/抵押/贖回/售建築）；四階租金階梯晶片（目前等級黃銅標示）；解鎖狀態改綠/紅橫幅；升級主按鈕＋賣建築/抵押/贖回次按鈕（維持內嵌確認列）；定位鈕。
+- **分岔選路**：狀態晶片列（路口/剩餘步數/第 step/total 步）；雙路線並列卡（窄寬自動直向）：路線徽章（主環黃銅/支線深板）、首站名＋地價、後續逐格列（圓點＋格名＋地價，經過起點顯示綠色「經過起點（+$200）」晶片）、大尺寸選擇鈕（主環黃銅、支線紙面）；「選擇後視窗自動關閉」提示。
+- **買地決策**：區晶片＋大名＋價格/現金/買下後現金統計＋四階租金晶片＋折扣標示，主按鈕含價格全幅、放棄次按鈕。
+- **一般視窗統一系統**：Modal 統一標題＋黃銅短線＋× 關閉鈕（決策類不顯示、不可 Esc/外點關）、紙面面板邊框；銀行改四項 KPI（現金/負債/額度/利率）＋金額＋借貸按鈕；交易提案維持雙欄、受讓改雙方對照卡（現金＋地產列含等級點/市值）＋接受/拒絕；機場目的地全幅列；卡牌選項全幅列；設定分組（語言/音訊/玩法與鏡頭/操作說明）並修正滑桿軌道可見性；存檔槽卡片。
+- **主選單/新局/暫停/結算**：主選單深板＋黃銅短線＋徽章行（48 格/35 地產/24 角色）＋高按鈕；新局標題補字（2.0 遺漏的 `newgame.title` 從未設值）、角色卡加角色色條、欄數依寬度自適；暫停改紙面 Modal＋危險操作分隔；結算贏家金字＋名次徽章（金/銀/銅/灰）＋淨資產綠字。
+
+### 13.3 驗證結果（本輪實際執行）
+
+程式化驗證：
+
+```text
+$ godot --headless --path GodotProject --script res://Tests/run_tests.gd
+RESULT pass=16895 fail=0 skip=0
+$ godot --headless --path GodotProject --script res://Tools/check_localization.gd
+LOCALIZATION CHECK: ALL PASS (551 referenced keys)  （三表各 738 keys）
+$ godot --headless --path GodotProject res://Tests/run_ui_decision.tscn
+RESULT pass=36 fail=0   （桌面與 --headless 皆然；CI validate 已納入此步）
+$ godot --headless --path GodotProject --script res://Tools/verify_musebot_assets.gd
+VERIFY_RESULT failures=0
+$ godot --headless --path GodotProject --script res://Tools/check_board_stands.gd
+STAND_CHECK tiles=48 failures=0 / ALL PASS
+$ godot --headless --path GodotProject --script res://Tools/save_load_check.gd
+SAVE/LOAD CHECK: ALL PASS
+$ godot --headless --path GodotProject --script res://Tests/run_simulation.gd -- --games=1000 --seed=20261216
+SIM_RESULT games=1000/1000 failures=0 elapsed_ms=138411 avg_turns=179.7 avg_commands=596.1 bankruptcies_per_game=0.03 loans=2479 trades=6045/6045 skills=7738 items=149/912 cards=10326
+```
+
+UI 決策測試（新，`Tests/run_ui_decision.tscn`）驅動真實 Main 場景：固定骰序使人類自 6 號格擲 1+2 抵達分岔——驗證選主線後舊窗在動畫播放中即已關閉、雙擊/舊訊號無效、落點買地以新 id 開窗且舊訊號不影響、放棄後關閉；選支線落銀行格 36；AI（銀行家）同路徑由 AI 迴圈選路，全程無 AI 決策窗洩漏、結束無殘窗。
+
+桌面截圖（`artifacts/screens_1280|1600|1920|2560/`，不進 Git）：四種解析度各跑完整 `--capture`（含確定性分岔段：點 6 號格身分擲骰、真實按鈕選支線並印 `capture fork: old decision closed=true`）。逐張檢視：主選單/新局/對局 HUD/不同行動玩家（`hud_ai_turn`）/資產/地產/分岔/買地/機場/交易/銀行/存檔/暫停/設定三語/結算 —— 版面不裁切、不重疊、棋盤居中可見；檢視中已修正四項：`_label` 自動換行使數字直排（stat/chip/分岔列逐一停用換行＋最小寬）、新局標題遺漏、AI 交易/卡牌決策空面板（改依 pending 玩家渲染）、主題 `Panel` 變體註冊錯誤。效能 benchmark（1920×1080，RX 9070 XT）：平均 **148.8 FPS**、最低 84（與 2.0 的 148.9 持平，UI 改版無回歸）。
+
+### 13.4 未完成／誠實揭露
+
+- 日語：本輪已翻好全部 UI chrome（選單/HUD/面板/設定/新局，76 鍵）並截圖驗證；角色名稱/技能/卡片長描述的日語仍有部分沿用英文（既有翻譯缺口，非本輪新增；三語 key 齊全檢查通過）。
+- 機場目的地 6 項在 720p 下於決策面板內捲動（已顯示捲動邊界），屬資訊量取捨；其餘決策窗單屏可見。
+- `card`（抽牌展示）與 `merchant`（商店）在固定種子的 capture 快玩流程中未被走到故無截圖；其面板建構與其他決策窗共用同一新系統、且買地/機場/交易/分岔均已實截驗證。
+- Commit/Push/CI：見 Git 狀態（本節隨提交一併推送，Actions 結果為準）。

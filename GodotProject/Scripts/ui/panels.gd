@@ -23,6 +23,16 @@ var _confirm: Dictionary = {}
 var _pending_confirm_cmd: Dictionary = {}
 var _raw_cache: Dictionary = {}
 
+# Decision-window lifecycle (Richman 2.1): every decision panel records the
+# Core decision it renders. Buttons are bound to that decision_id; a stale
+# signal from a previous decision can neither emit a command nor close a
+# newer window, and close_decision(id) only ever closes its own window.
+var _open_decision_id: int = -1
+var _open_decision_type: String = ""
+var _open_decision_player_id: int = -1
+var _decision_submitting: bool = false
+var _decision_buttons: Array = []
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,25 +53,111 @@ func close() -> void:
 		return
 	var old := _current
 	_current = ""
+	_open_decision_id = -1
+	_open_decision_type = ""
+	_open_decision_player_id = -1
+	_decision_submitting = false
+	_decision_buttons.clear()
 	_pending_confirm_cmd = {}
 	visible = false
 	for c in get_children():
 		c.queue_free()
 	closed.emit(old)
 
+# ------------------------------------------------------------ decision API
+## Opens the decision panel for the pending Core decision in p_state.
+## Records decision_id / type / player_id so the window lifecycle is
+## traceable and testable; reopening with a different id replaces it.
+func open_decision(p_state: Dictionary) -> bool:
+	var pending = p_state.get("pending", null) if p_state is Dictionary else null
+	if not (pending is Dictionary):
+		return false
+	state = p_state
+	_open_decision_id = int((pending as Dictionary).get("decision_id", -1))
+	_open_decision_type = str((pending as Dictionary).get("type", ""))
+	_open_decision_player_id = int((pending as Dictionary).get("player_id", -1))
+	_decision_submitting = false
+	_current = "decision"
+	_rebuild()
+	return true
+
+## Closes the window only when it still shows decision_id. A late
+## DecisionResolved event for an older decision never closes a newer one.
+func close_decision(decision_id: int) -> bool:
+	if _open_decision_id < 0 or decision_id != _open_decision_id:
+		return false
+	close()
+	return true
+
+func is_decision_open(decision_id: int = -999999) -> bool:
+	if _open_decision_id < 0:
+		return false
+	return decision_id == -999999 or _open_decision_id == decision_id
+
+func decision_id() -> int:
+	return _open_decision_id
+
+func decision_type() -> String:
+	return _open_decision_type
+
+func decision_player_id() -> int:
+	return _open_decision_player_id
+
+func is_decision_panel() -> bool:
+	return _open_decision_id >= 0
+
+## Reconciles the open window with the latest Core state by decision_id:
+## same pending -> keep (returns true); no pending or a different pending
+## -> close the stale window (returns false, caller opens the new one).
+func reconcile_decision(p_state: Dictionary) -> bool:
+	if _open_decision_id < 0:
+		return false
+	var pending = p_state.get("pending", null) if p_state is Dictionary else null
+	if pending is Dictionary and int((pending as Dictionary).get("decision_id", -1)) == _open_decision_id:
+		state = p_state
+		return true
+	close_decision(_open_decision_id)
+	return false
+
+## Emits a decision choice only when it belongs to the window currently on
+## screen and no choice was submitted yet. Choice buttons lock immediately
+## so a double-click (or a delayed signal from a freed previous window)
+## cannot fire twice or against a newer decision.
+func emit_decision_choice(cmd: Dictionary) -> void:
+	var did := int(cmd.get("decision_id", -1))
+	if did < 0 or did != _open_decision_id:
+		return
+	if _decision_submitting:
+		return
+	_decision_submitting = true
+	for b in _decision_buttons:
+		if is_instance_valid(b):
+			(b as Button).disabled = true
+	command_requested.emit(cmd.duplicate(true))
+
+## Registers a button as belonging to the open decision (for locking +
+## testability) and tags it with the decision it was built for.
+func _decision_button(text: String, cmd: Dictionary, variation := "") -> Button:
+	var b := _button(text, func() -> void: emit_decision_choice(cmd), variation)
+	b.set_meta("decision_id", int(cmd.get("decision_id", _open_decision_id)))
+	var choice: Variant = cmd.get("choice", null)
+	if choice is Dictionary:
+		var ch := choice as Dictionary
+		if ch.has("next_index"):
+			b.set_meta("choice_next_index", int(ch["next_index"]))
+		if ch.has("tile_index"):
+			b.set_meta("choice_tile_index", int(ch["tile_index"]))
+		if ch.has("action"):
+			b.set_meta("choice_action", str(ch["action"]))
+	elif choice is String:
+		b.set_meta("choice_action", str(choice))
+	_decision_buttons.append(b)
+	return b
+
 ## True when this panel requires a decision choice: ESC / outside-click
 ## must not dismiss it (the Core pending would lose its UI).
 func is_modal_decision() -> bool:
-	if _current in ["decision", "buy", "airport"]:
-		return true
-	var pending = state.get("pending", null)
-	if pending is Dictionary and int(pending.get("player_id", -1)) == 0:
-		var pt := str(pending.get("type", ""))
-		if pt == "card_choice" and _current == "card":
-			return true
-		if pt == "trade_offer" and _current == "trade":
-			return true
-	return false
+	return _open_decision_id >= 0 or _current in ["decision", "buy", "airport"]
 
 func open(panel_name: String, p_state: Dictionary = {}, extra: Dictionary = {}) -> void:
 	if panel_name != _current:
@@ -73,7 +169,29 @@ func open(panel_name: String, p_state: Dictionary = {}, extra: Dictionary = {}) 
 	if extra.has("card_id"):
 		_pending_card = {"card_id": str(extra["card_id"]), "deck": str(extra.get("deck", "chance"))}
 	_current = panel_name
+	_sync_decision_tracking(panel_name)
 	_rebuild()
+
+## Records (or clears) the decision this window renders, from Core state.
+## Decision-shaped panels (decision/buy/airport, plus card/trade while their
+## pending choice is open) bind to the pending decision_id; informational
+## panels clear the binding so stale buttons can never emit choices.
+func _sync_decision_tracking(panel_name: String) -> void:
+	var pending = state.get("pending", null)
+	var pt := str((pending as Dictionary).get("type", "")) if pending is Dictionary else ""
+	var decision_shaped := panel_name in ["decision", "buy", "airport"] \
+		or (panel_name == "card" and pt == "card_choice") \
+		or (panel_name == "trade" and pt == "trade_offer")
+	if decision_shaped and pending is Dictionary:
+		_open_decision_id = int((pending as Dictionary).get("decision_id", -1))
+		_open_decision_type = pt
+		_open_decision_player_id = int((pending as Dictionary).get("player_id", -1))
+		_decision_submitting = false
+	else:
+		_open_decision_id = -1
+		_open_decision_type = ""
+		_open_decision_player_id = -1
+		_decision_submitting = false
 
 func reopen() -> void:
 	if _current != "":
@@ -84,10 +202,12 @@ func _rebuild() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
+	_decision_buttons.clear()
+	_decision_submitting = false
 	visible = true
 	var vp := get_viewport_rect().size
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.05, 0.08, 0.6)
+	dim.color = Color(0.05, 0.08, 0.12, 0.62)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	# Clicking outside dismisses informational panels only; decision
@@ -103,28 +223,40 @@ func _rebuild() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = "ModalPanel"
-	panel.custom_minimum_size = Vector2(clampf(vp.x * 0.62, 540.0, 920.0), 0)
+	var target_w := clampf(vp.x * 0.66, 520.0, 940.0)
+	if vp.x < 980.0:
+		target_w = vp.x * 0.94
+	panel.custom_minimum_size = Vector2(target_w, 0)
 	center.add_child(panel)
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
 	panel.add_child(margin)
 	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 8)
+	outer.add_theme_constant_override("separation", 10)
 	margin.add_child(outer)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
 	outer.add_child(header)
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 0)
+	header.add_child(title_box)
 	var title := Label.new()
 	title.theme_type_variation = "H2Label"
 	title.text = _panel_title()
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
+	title_box.add_child(title)
+	var brass_rule := ColorRect.new()
+	brass_rule.color = UiTheme.BRASS
+	brass_rule.custom_minimum_size = Vector2(44, 3)
+	title_box.add_child(brass_rule)
 	var close_btn := Button.new()
-	close_btn.text = L.t("ui.close")
-	close_btn.custom_minimum_size = Vector2(88, 40)
+	close_btn.text = "×"
+	close_btn.tooltip_text = L.t("ui.close")
+	close_btn.custom_minimum_size = Vector2(42, 42)
+	close_btn.add_theme_font_size_override("font_size", 26)
 	close_btn.pressed.connect(close)
 	# Decision panels have no close affordance: the choice itself is the exit.
 	close_btn.visible = not is_modal_decision()
@@ -133,10 +265,15 @@ func _rebuild() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, clampf(vp.y * 0.52, 260.0, 620.0))
+	# Decision windows stay compact (their content is short); browsing
+	# panels (assets/property/settings) get the taller reading area.
+	if _open_decision_id >= 0:
+		scroll.custom_minimum_size = Vector2(0, clampf(vp.y * 0.40, 210.0, 500.0))
+	else:
+		scroll.custom_minimum_size = Vector2(0, clampf(vp.y * 0.52, 260.0, 620.0))
 	outer.add_child(scroll)
 	_content = VBoxContainer.new()
-	_content.add_theme_constant_override("separation", 7)
+	_content.add_theme_constant_override("separation", 10)
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_content)
 	panel.modulate.a = 0.0
@@ -207,6 +344,74 @@ func _section(text_key: String) -> void:
 	_content.add_child(HSeparator.new())
 	_content.add_child(l)
 
+## Small colored badge (district color, status, route kind).
+func _chip(text: String, bg: Color, fg: Color = Color.WHITE) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := UiTheme.flat(bg, 7, Color.TRANSPARENT, 0, 8)
+	p.add_theme_stylebox_override("panel", sb)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", fg)
+	l.add_theme_font_size_override("font_size", 13)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	p.custom_minimum_size = Vector2(20.0 + text.length() * 13.0, 0)
+	return p
+
+## One KPI block: small caps label over a large value.
+func _stat_block(label_text: String, value_text: String, value_color: Color, value_size := 26) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.custom_minimum_size = Vector2(104, 0)
+	var lab := _label(label_text, "SmallLabel")
+	lab.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lab.custom_minimum_size = Vector2(104, 0)
+	box.add_child(lab)
+	var val := _label(value_text)
+	val.autowrap_mode = TextServer.AUTOWRAP_OFF
+	val.custom_minimum_size = Vector2(104, 0)
+	val.add_theme_font_size_override("font_size", value_size)
+	val.add_theme_color_override("font_color", value_color)
+	box.add_child(val)
+	return box
+
+func _money(amount: int) -> String:
+	return "$%d" % amount
+
+## District accent color from board data (fallback: design tokens).
+func _district_color(district_id: String) -> Color:
+	if data != null:
+		var dists: Variant = DataAccess.field(data, "districts", null)
+		if dists is Array:
+			for d in dists:
+				if str((d as Dictionary).get("id", "")) == district_id:
+					var c := Color(str((d as Dictionary).get("color", "#888888")))
+					return c
+	match district_id:
+		"harbor": return Color("#E8634A")
+		"oldtown": return Color("#D9942E")
+		"arts": return Color("#8B5FBF")
+		"skyline": return Color("#C9962E")
+		"tech": return Color("#2F8FD8")
+		"green": return Color("#4FA65B")
+	return Color("#8A97A5")
+
+## Building-level pips (filled brass / hollow outline).
+func _level_pips(level: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	for i in 3:
+		var p := PanelContainer.new()
+		var filled := i < level
+		var sb := UiTheme.flat(UiTheme.BRASS if filled else Color(0, 0, 0, 0), 3,
+			UiTheme.BRASS if filled else Color("#B9A87F"), 1, 0)
+		p.add_theme_stylebox_override("panel", sb)
+		p.custom_minimum_size = Vector2(16, 9)
+		p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(p)
+	return row
+
 # ---------------------------------------------------------------- helpers
 func _players() -> Array:
 	return state.get("players", [])
@@ -244,13 +449,30 @@ func _decision_pid() -> int:
 		return int(pending.get("player_id", 0))
 	return 0
 
-func _legal_choice(choice_value: Variant) -> Dictionary:
+## Finds the legal resolve_decision command for a choice. Matching is by
+## decision_id first (the window currently on screen), then by choice
+## content + player, so a stale window can never pick up another
+## decision's command.
+func _legal_choice(choice_value: Variant, expected_decision_id: int = -1) -> Dictionary:
+	var target_id := expected_decision_id
+	if target_id < 0:
+		target_id = _open_decision_id
+	if target_id < 0:
+		var pending = state.get("pending", null)
+		if pending is Dictionary:
+			target_id = int((pending as Dictionary).get("decision_id", -1))
+	if target_id < 0:
+		return {}
 	var pid := _decision_pid()
 	var cmds: Array = _legal()
 	if session != null and session.has_method("get_legal_commands") and pid != 0:
 		cmds = session.get_legal_commands(pid)
 	for cmd in cmds:
 		if str(cmd.get("type", "")) != "resolve_decision":
+			continue
+		if int(cmd.get("decision_id", -1)) != target_id:
+			continue
+		if int(cmd.get("player_id", -99)) != pid:
 			continue
 		var c: Variant = cmd.get("choice", null)
 		if _choice_matches(c, choice_value):
@@ -357,55 +579,95 @@ func _build_property() -> void:
 	var spec := _property_spec(pid)
 	var name_text := _property_name(pid)
 	var district := str(spec.get("district_id", ""))
-	var title := _label(name_text)
-	title.add_theme_font_size_override("font_size", 24)
-	_content.add_child(title)
 	var pd := _prop_dict(pid)
 	var owner_id := int(pd.get("owner_id", -1))
 	var level := int(pd.get("level", 0))
 	var mortgaged := bool(pd.get("mortgaged", false))
+	# Header: district chip + building pips + status chips, then the name.
+	var head_chips := HBoxContainer.new()
+	head_chips.add_theme_constant_override("separation", 8)
+	if district != "":
+		head_chips.add_child(_chip(L.t("district.%s.name" % district), _district_color(district)))
+	head_chips.add_child(_level_pips(level))
+	var lv_label := _label("Lv%d / 3" % level, "SmallLabel")
+	lv_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lv_label.custom_minimum_size = Vector2(54, 0)
+	head_chips.add_child(lv_label)
+	if mortgaged:
+		head_chips.add_child(_chip(L.t("property.mortgaged"), UiTheme.CORAL, Color.WHITE))
+	if int(pd.get("protected_turns", 0)) > 0:
+		head_chips.add_child(_chip(L.t("property.protected", {"turns": int(pd.get("protected_turns", 0))}),
+			UiTheme.SLATE_DARK, Color.WHITE))
+	if int(pd.get("rent_bonus_pct", 0)) > 0:
+		head_chips.add_child(_chip(L.t("property.rent_bonus", {"pct": int(pd.get("rent_bonus_pct", 0))}),
+			UiTheme.BRASS, UiTheme.SLATE_DARK))
+	_content.add_child(head_chips)
+	var title := _label(name_text)
+	title.add_theme_font_size_override("font_size", 27)
+	_content.add_child(title)
 	if district != "":
 		var d_ids := _district_property_ids(district)
 		var have := 0
 		var all_unmortgaged := true
+		var seg_row := HBoxContainer.new()
+		seg_row.add_theme_constant_override("separation", 4)
 		for did in d_ids:
 			var dpd := _prop_dict(str(did))
-			if owner_id >= 0 and int(dpd.get("owner_id", -1)) == owner_id:
+			var mine_piece := owner_id >= 0 and int(dpd.get("owner_id", -1)) == owner_id
+			if mine_piece:
 				have += 1
 				if bool(dpd.get("mortgaged", false)):
 					all_unmortgaged = false
-		var progress := L.t("property.district_progress", {"have": have, "total": d_ids.size()}) if owner_id >= 0 else ""
-		_content.add_child(_kv(L.t("property.district"), "%s  %s" % [L.t("district.%s.name" % district), progress]))
+			var seg := PanelContainer.new()
+			seg.add_theme_stylebox_override("panel", UiTheme.flat(
+				_district_color(district) if mine_piece else Color(0, 0, 0, 0), 4,
+				Color.TRANSPARENT if mine_piece else Color("#B9A87F"), 0 if mine_piece else 1, 0))
+			seg.custom_minimum_size = Vector2(26, 12)
+			seg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			seg_row.add_child(seg)
+		var seg_label := _label(L.t("property.district_progress", {"have": have, "total": d_ids.size()}) if owner_id >= 0 else L.t("property.no_owner"), "SmallLabel")
+		seg_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		seg_label.custom_minimum_size = Vector2(150, 0)
+		seg_row.add_child(seg_label)
+		_content.add_child(seg_row)
 		if owner_id >= 0 and have == d_ids.size() and d_ids.size() > 0 and all_unmortgaged:
-			_content.add_child(_label(L.t("property.district_complete"), "MoneyLabel"))
+			_content.add_child(_chip(L.t("property.district_complete"), UiTheme.GREEN_DARK, Color.WHITE))
+	_content.add_child(_kv(L.t("property.owner"), L.t("property.no_owner") if owner_id < 0 else _player_name(owner_id)))
 	if not spec.is_empty():
-		_content.add_child(_kv(L.t("property.price"), "$%d" % int(spec.get("price", 0))))
-		var rents: Array = spec.get("rent_levels", [])
-		if rents.size() >= 4:
-			_content.add_child(_kv(L.t("property.rent"), "Lv0 $%d / Lv1 $%d / Lv2 $%d / Lv3 $%d" % [
-				int(rents[0]), int(rents[1]), int(rents[2]), int(rents[3])]))
 		var upg_cost := int(spec.get("upgrade_cost", 0))
 		if owner_id >= 0:
 			var op := _player(owner_id)
 			if str(op.get("character_id", "")) == "architect":
 				upg_cost = int(floor(float(upg_cost) * 0.8 + 0.5))
-		_content.add_child(_kv(L.t("property.upgrade_cost"), "$%d" % upg_cost))
-		_content.add_child(_kv(L.t("property.mortgage_value"), "$%d" % int(spec.get("mortgage_value", 0))))
-		_content.add_child(_kv(L.t("property.redeem_cost"), "$%d" % int(spec.get("redeem_cost", 0))))
-		_content.add_child(_kv(L.t("property.sell_value"), "$%d" % int(floor(float(int(spec.get("upgrade_cost", 0))) * 0.5 + 0.5))))
-	_content.add_child(_kv(L.t("property.owner"), L.t("property.no_owner") if owner_id < 0 else _player_name(owner_id)))
-	_content.add_child(_kv(L.t("property.level"), "%d / 3" % level))
-	if mortgaged:
-		_content.add_child(_label(L.t("property.mortgaged"), "DangerLabel"))
+		var stat_row := HBoxContainer.new()
+		stat_row.add_theme_constant_override("separation", 26)
+		stat_row.add_child(_stat_block(L.t("property.price"), _money(int(spec.get("price", 0))), Color("#8A6512"), 26))
+		stat_row.add_child(_stat_block(L.t("property.upgrade_cost"), _money(upg_cost), UiTheme.INK, 22))
+		stat_row.add_child(_stat_block(L.t("property.mortgage_value"), _money(int(spec.get("mortgage_value", 0))), UiTheme.INK, 22))
+		stat_row.add_child(_stat_block(L.t("property.redeem_cost"), _money(int(spec.get("redeem_cost", 0))), UiTheme.INK, 22))
+		stat_row.add_child(_stat_block(L.t("property.sell_value"), _money(int(floor(float(int(spec.get("upgrade_cost", 0))) * 0.5 + 0.5))), UiTheme.INK_SOFT, 22))
+		_content.add_child(stat_row)
+		var rents: Array = spec.get("rent_levels", [])
+		if rents.size() >= 4:
+			_content.add_child(_label(L.t("property.rent"), "SmallLabel"))
+			var rent_row := HBoxContainer.new()
+			rent_row.add_theme_constant_override("separation", 6)
+			for lv in 4:
+				var is_cur := lv == level
+				rent_row.add_child(_chip("Lv%d  %s" % [lv, _money(int(rents[lv]))],
+					UiTheme.BRASS if is_cur else Color("#E9DFC8"),
+					UiTheme.INK if is_cur else UiTheme.INK_SOFT))
+			_content.add_child(rent_row)
 	if owner_id >= 0:
-		if bool(pd.get("upgrade_unlocked", false)):
-			_content.add_child(_label(L.t("property.upgrade_unlocked"), "MoneyLabel"))
-		else:
-			_content.add_child(_label(L.t("property.upgrade_locked"), "DangerLabel"))
-	if int(pd.get("protected_turns", 0)) > 0:
-		_content.add_child(_label(L.t("property.protected", {"turns": int(pd.get("protected_turns", 0))}), "SmallLabel"))
-	if int(pd.get("rent_bonus_pct", 0)) > 0:
-		_content.add_child(_label(L.t("property.rent_bonus", {"pct": int(pd.get("rent_bonus_pct", 0))}), "SmallLabel"))
+		var banner := PanelContainer.new()
+		var unlocked := bool(pd.get("upgrade_unlocked", false))
+		banner.add_theme_stylebox_override("panel", UiTheme.flat(
+			Color("#E3EFE2") if unlocked else Color("#F9E8E0"), 10,
+			UiTheme.GREEN_DARK if unlocked else UiTheme.CORAL, 1, 12))
+		var bl := _label(L.t("property.upgrade_unlocked") if unlocked else L.t("property.upgrade_locked"),
+			"MoneyLabel" if unlocked else "DangerLabel")
+		banner.add_child(bl)
+		_content.add_child(banner)
 	var actions := _legal_of_types(["upgrade_property", "sell_building", "mortgage_property", "redeem_property"])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -421,13 +683,19 @@ func _build_property() -> void:
 			L.t("property.mortgage") if t == "mortgage_property" else L.t("property.redeem")
 		if t == "upgrade_property":
 			has_upgrade = true
-			row.add_child(_button(text, func() -> void: command_requested.emit(cmd), "PrimaryButton"))
+			var ub := _button(text, func() -> void: command_requested.emit(cmd), "PrimaryButton")
+			ub.custom_minimum_size = Vector2(0, 48)
+			ub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(ub)
 		else:
 			# Asset-changing actions ask first (inline confirmation below).
 			var ccmd: Dictionary = cmd.duplicate(true)
-			row.add_child(_button(text, func() -> void:
+			var ab := _button(text, func() -> void:
 				_pending_confirm_cmd = ccmd
-				reopen()))
+				reopen(), "SecondaryButton")
+			ab.custom_minimum_size = Vector2(0, 48)
+			ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(ab)
 	if any:
 		_content.add_child(row)
 	# Why nothing (more) can be done here, without guessing.
@@ -460,13 +728,15 @@ func _build_property() -> void:
 			command_requested.emit(fin_cmd), "PrimaryButton"))
 		crow.add_child(_button(L.t("ui.cancel"), func() -> void:
 			_pending_confirm_cmd = {}
-			reopen()))
+			reopen(), "SecondaryButton"))
 		_content.add_child(crow)
 	var tile_idx := selected_tile
 	var loc_row := HBoxContainer.new()
-	loc_row.add_child(_button(L.t("property.locate"), func() -> void:
+	var loc_btn := _button(L.t("property.locate"), func() -> void:
 		focus_tile_requested.emit(tile_idx)
-		close()))
+		close(), "SecondaryButton")
+	loc_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	loc_row.add_child(loc_btn)
 	_content.add_child(loc_row)
 
 # ------------------------------------------------------------------ assets
@@ -491,20 +761,27 @@ func _build_assets() -> void:
 			owned.append(str(k))
 			pv += _display_market_value(str(k))
 			bv += int(_property_spec(str(k)).get("upgrade_cost", 0)) * int(pd.get("level", 0))
-	_content.add_child(_kv(L.t("hud.cash"), "$%d" % cash))
-	if debt + el_due > 0:
-		_content.add_child(_kv(L.t("hud.debt"), "$%d" % (debt + el_due)))
-	if el is Dictionary:
-		_content.add_child(_kv(L.t("assets.emergency"), "$%d" % el_due))
-	_content.add_child(_kv(L.t("assets.property_value"), "$%d" % pv))
-	_content.add_child(_kv(L.t("assets.building_value"), "$%d" % bv))
-	_content.add_child(_kv(L.t("assets.total_assets"), "$%d" % (cash + pv)))
 	var net := 0
 	if session != null and session.has_method("get_net_worth"):
 		net = int(session.get_net_worth(0))
 	else:
 		net = cash + pv - debt - el_due
-	_content.add_child(_kv(L.t("hud.net_worth"), "$%d" % net))
+	# KPI strip: five numbers, five distinct weights (net worth leads).
+	var kpi := PanelContainer.new()
+	kpi.theme_type_variation = "CardPanel"
+	_content.add_child(kpi)
+	var kpi_row := HBoxContainer.new()
+	kpi_row.add_theme_constant_override("separation", 18)
+	kpi.add_child(kpi_row)
+	kpi_row.add_child(_stat_block(L.t("hud.net_worth"), _money(net), Color("#8A6512"), 32))
+	kpi_row.add_child(VSeparator.new())
+	kpi_row.add_child(_stat_block(L.t("hud.cash"), _money(cash), UiTheme.INK, 24))
+	kpi_row.add_child(_stat_block(L.t("hud.debt"), _money(debt + el_due),
+		UiTheme.CORAL if debt + el_due > 0 else UiTheme.INK_SOFT, 24))
+	kpi_row.add_child(_stat_block(L.t("assets.property_value"), _money(pv), UiTheme.INK, 24))
+	kpi_row.add_child(_stat_block(L.t("assets.building_value"), _money(bv), UiTheme.INK_SOFT, 24))
+	if el is Dictionary:
+		_content.add_child(_label("%s %s" % [L.t("assets.emergency"), _money(el_due)], "DangerLabel"))
 	_section("assets.owned")
 	if owned.is_empty():
 		_content.add_child(_label(L.t("assets.empty"), "SmallLabel"))
@@ -523,32 +800,67 @@ func _build_assets() -> void:
 				for did in d_ids:
 					if bool(_prop_dict(str(did)).get("mortgaged", false)):
 						complete = false
-			var head := "%s  %s" % [L.t("district.%s.name" % dist),
-				L.t("property.district_progress", {"have": mine.size(), "total": d_ids.size()})]
+			# District header: color square + name + progress + value + done badge.
+			var d_val := 0
+			for did_v in mine:
+				d_val += _display_market_value(str(did_v))
+			var dhead := HBoxContainer.new()
+			dhead.add_theme_constant_override("separation", 8)
+			var square := PanelContainer.new()
+			square.add_theme_stylebox_override("panel", UiTheme.flat(_district_color(dist), 4, Color.TRANSPARENT, 0, 0))
+			square.custom_minimum_size = Vector2(16, 16)
+			square.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			dhead.add_child(square)
+			var dname := _label(L.t("district.%s.name" % dist))
+			dname.add_theme_font_size_override("font_size", 19)
+			dhead.add_child(dname)
+			dhead.add_child(_chip(L.t("property.district_progress", {"have": mine.size(), "total": d_ids.size()}),
+				Color("#E9DFC8"), UiTheme.INK_SOFT))
 			if complete:
-				head += "  " + L.t("assets.district_done")
-			var hl := _label(head)
-			hl.add_theme_font_size_override("font_size", 19)
-			_content.add_child(hl)
+				dhead.add_child(_chip(L.t("assets.district_done"), UiTheme.GREEN_DARK, Color.WHITE))
+			var dspacer := Control.new()
+			dspacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			dhead.add_child(dspacer)
+			dhead.add_child(_label(_money(d_val), "MoneyLabel"))
+			_content.add_child(dhead)
 			for did2 in mine:
 				var dpid := str(did2)
 				var dpd := _prop_dict(dpid)
+				var lvl := int(dpd.get("level", 0))
 				var prow := HBoxContainer.new()
 				prow.add_theme_constant_override("separation", 8)
 				var tile_of := int(dpid)
+				var stripe := PanelContainer.new()
+				stripe.add_theme_stylebox_override("panel", UiTheme.flat(_district_color(dist), 3, Color.TRANSPARENT, 0, 0))
+				stripe.custom_minimum_size = Vector2(6, 0)
+				prow.add_child(stripe)
 				var name_btn := _button(_property_name(dpid), func() -> void:
-					open("property", state, {"tile_index": tile_of}))
+					open("property", state, {"tile_index": tile_of}), "SecondaryButton")
+				name_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 				name_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				prow.add_child(name_btn)
-				prow.add_child(_label("Lv%d" % int(dpd.get("level", 0)), "SmallLabel"))
+				prow.add_child(_level_pips(lvl))
+				var dspec := _property_spec(dpid)
+				var rents: Array = dspec.get("rent_levels", [])
+				var cur_rent := int(rents[lvl]) if lvl < rents.size() else 0
+				if complete and lvl < rents.size():
+					cur_rent = int(floor(float(cur_rent) * 1.5 + 0.5))
+				var rent_l := _label(_money(cur_rent), "SmallLabel")
+				rent_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+				rent_l.custom_minimum_size = Vector2(56, 0)
+				prow.add_child(rent_l)
 				if bool(dpd.get("mortgaged", false)):
-					prow.add_child(_label(L.t("property.mortgaged"), "DangerLabel"))
+					prow.add_child(_chip(L.t("property.mortgaged"), UiTheme.CORAL, Color.WHITE))
 				elif not bool(dpd.get("upgrade_unlocked", false)):
-					prow.add_child(_label(L.t("assets.locked_short"), "DangerLabel"))
-				prow.add_child(_label("$%d" % _display_market_value(dpid), "MoneyLabel"))
+					prow.add_child(_chip(L.t("assets.locked_short"), Color("#E9DFC8"), Color("#8A6512")))
+				var val_l := _label(_money(_display_market_value(dpid)), "MoneyLabel")
+				val_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+				val_l.custom_minimum_size = Vector2(76, 0)
+				val_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				prow.add_child(val_l)
 				var loc := _button(L.t("assets.focus"), func() -> void:
 					focus_tile_requested.emit(tile_of)
-					close())
+					close(), "SecondaryButton")
 				prow.add_child(loc)
 				_content.add_child(prow)
 	_section("assets.items_title")
@@ -578,15 +890,22 @@ func _build_assets() -> void:
 # ------------------------------------------------------------------- bank
 func _build_bank() -> void:
 	var p := _player(0)
-	_content.add_child(_kv(L.t("bank.cash"), "$%d" % int(p.get("cash", 0))))
-	_content.add_child(_kv(L.t("bank.debt"), "$%d" % int(p.get("debt", 0))))
 	var credit := 0
 	if session != null and session.has_method("get_available_credit"):
 		credit = int(session.get_available_credit(0))
-	_content.add_child(_kv(L.t("bank.credit"), "$%d" % credit))
 	var cid := str(p.get("character_id", ""))
 	var rate: float = _config_value("loan_rate_banker", 0.05) if cid == "banker" else _config_value("loan_rate_default", 0.10)
-	_content.add_child(_kv(L.t("bank.rate"), "%d%%" % int(round(rate * 100))))
+	var kpi := PanelContainer.new()
+	kpi.theme_type_variation = "CardPanel"
+	_content.add_child(kpi)
+	var kpi_row := HBoxContainer.new()
+	kpi_row.add_theme_constant_override("separation", 22)
+	kpi.add_child(kpi_row)
+	kpi_row.add_child(_stat_block(L.t("bank.cash"), _money(int(p.get("cash", 0))), UiTheme.INK, 26))
+	kpi_row.add_child(_stat_block(L.t("bank.debt"), _money(int(p.get("debt", 0))),
+		UiTheme.CORAL if int(p.get("debt", 0)) > 0 else UiTheme.INK_SOFT, 26))
+	kpi_row.add_child(_stat_block(L.t("bank.credit"), _money(credit), Color("#8A6512"), 26))
+	kpi_row.add_child(_stat_block(L.t("bank.rate"), "%d%%" % int(round(rate * 100)), UiTheme.INK_SOFT, 26))
 	var loan_cmd := {}
 	var repay_cmd := {}
 	for cmd in _legal_of_types(["bank_loan", "bank_repay"]):
@@ -608,13 +927,19 @@ func _build_bank() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	if not loan_cmd.is_empty():
-		buttons.add_child(_button(L.t("bank.loan"), func() -> void:
-			command_requested.emit({"type": "bank_loan", "player_id": 0, "amount": int(spin.value)}), "PrimaryButton"))
+		var loan_btn := _button(L.t("bank.loan"), func() -> void:
+			command_requested.emit({"type": "bank_loan", "player_id": 0, "amount": int(spin.value)}), "PrimaryButton")
+		loan_btn.custom_minimum_size = Vector2(150, 48)
+		buttons.add_child(loan_btn)
 	if not repay_cmd.is_empty():
-		buttons.add_child(_button(L.t("bank.repay"), func() -> void:
-			command_requested.emit({"type": "bank_repay", "player_id": 0, "amount": int(spin.value)})))
-		buttons.add_child(_button(L.t("bank.repay_all"), func() -> void:
-			command_requested.emit({"type": "bank_repay", "player_id": 0, "amount": max_repay})))
+		var repay_btn := _button(L.t("bank.repay"), func() -> void:
+			command_requested.emit({"type": "bank_repay", "player_id": 0, "amount": int(spin.value)}), "SecondaryButton")
+		repay_btn.custom_minimum_size = Vector2(130, 48)
+		buttons.add_child(repay_btn)
+		var repay_all_btn := _button(L.t("bank.repay_all"), func() -> void:
+			command_requested.emit({"type": "bank_repay", "player_id": 0, "amount": max_repay}), "SecondaryButton")
+		repay_all_btn.custom_minimum_size = Vector2(130, 48)
+		buttons.add_child(repay_all_btn)
 	_content.add_child(buttons)
 	if max_loan <= 0 and max_repay <= 0:
 		_content.add_child(_label(L.t("hud.no_actions"), "SmallLabel"))
@@ -665,18 +990,30 @@ func _build_merchant() -> void:
 # ------------------------------------------------------------------ trade
 func _build_trade() -> void:
 	var pending = state.get("pending", null)
-	if pending is Dictionary and str(pending.get("type", "")) == "trade_offer" and int(pending.get("player_id", -1)) == 0:
+	if pending is Dictionary and str(pending.get("type", "")) == "trade_offer":
 		var from_id := int(pending.get("from_id", -1))
-		_content.add_child(_label(L.t("trade.incoming", {"from": _player_name(from_id)})))
-		_content.add_child(_offer_summary(pending.get("offer", {}), "trade.offer"))
-		_content.add_child(_offer_summary(pending.get("request", {}), "trade.request"))
+		var incoming := _label(L.t("trade.incoming", {"from": _player_name(from_id)}))
+		incoming.add_theme_font_size_override("font_size", 21)
+		_content.add_child(incoming)
+		var cards := HBoxContainer.new()
+		cards.add_theme_constant_override("separation", 12)
+		cards.add_child(_offer_card(pending.get("offer", {}), "trade.offer", _player_name(from_id)))
+		cards.add_child(_offer_card(pending.get("request", {}), "trade.request", _player_name(_decision_pid())))
+		_content.add_child(cards)
+		_content.add_child(_label(L.t("decision.auto_close"), "SmallLabel"))
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
 		var accept := _legal_choice("accept")
 		var decline := _legal_choice("decline")
 		if not accept.is_empty():
-			row.add_child(_button(L.t("trade.accept"), func() -> void: command_requested.emit(accept), "PrimaryButton"))
+			var ab := _decision_button(L.t("trade.accept"), accept, "PrimaryButton")
+			ab.custom_minimum_size = Vector2(0, 50)
+			ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(ab)
 		if not decline.is_empty():
-			row.add_child(_button(L.t("trade.decline"), func() -> void: command_requested.emit(decline)))
+			var db := _decision_button(L.t("trade.decline"), decline, "SecondaryButton")
+			db.custom_minimum_size = Vector2(140, 50)
+			row.add_child(db)
 		_content.add_child(row)
 		return
 	var propose_cmds := _legal_of_types(["propose_trade"])
@@ -748,6 +1085,43 @@ func _trade_side(owner_id: int, title_key: String) -> Dictionary:
 		list.add_child(_label(L.t("trade.no_properties"), "SmallLabel"))
 	return {"box": box, "checks": checks, "cash_edit": cash_edit}
 
+## One side of an incoming trade: who, their cash, their properties.
+func _offer_card(offer: Dictionary, title_key: String, who: String) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.theme_type_variation = "CardPanel"
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	card.add_child(box)
+	var head := _label("%s · %s" % [L.t(title_key), who])
+	head.add_theme_font_size_override("font_size", 18)
+	box.add_child(head)
+	box.add_child(_stat_block(L.t("hud.cash"), _money(int(offer.get("cash", 0))), Color("#8A6512"), 24))
+	var pids: Array = offer.get("property_ids", [])
+	if pids.is_empty():
+		box.add_child(_label(L.t("trade.no_properties"), "SmallLabel"))
+	for pid_v in pids:
+		var spec := _property_spec(str(pid_v))
+		var dcol := _district_color(str(spec.get("district_id", "")))
+		var prow := HBoxContainer.new()
+		prow.add_theme_constant_override("separation", 8)
+		var stripe := PanelContainer.new()
+		stripe.add_theme_stylebox_override("panel", UiTheme.flat(dcol, 3, Color.TRANSPARENT, 0, 0))
+		stripe.custom_minimum_size = Vector2(6, 0)
+		prow.add_child(stripe)
+		var nm := _label(_property_name(str(pid_v)))
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prow.add_child(nm)
+		var pd := _prop_dict(str(pid_v))
+		prow.add_child(_level_pips(int(pd.get("level", 0))))
+		var tval := _label(_money(_display_market_value(str(pid_v))), "MoneyLabel")
+		tval.autowrap_mode = TextServer.AUTOWRAP_OFF
+		tval.custom_minimum_size = Vector2(72, 0)
+		tval.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		prow.add_child(tval)
+		box.add_child(prow)
+	return card
+
 func _offer_summary(offer: Dictionary, title_key: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	var parts: Array[String] = [L.t(title_key)]
@@ -765,14 +1139,18 @@ func _build_card() -> void:
 	_content.add_child(_label(L.t("card.%s.title" % cid)))
 	_content.add_child(_label(L.t("card.%s.desc" % cid), "SmallLabel"))
 	var pending = state.get("pending", null)
-	if pending is Dictionary and str(pending.get("type", "")) == "card_choice" and int(pending.get("player_id", -1)) == 0:
+	if pending is Dictionary and str(pending.get("type", "")) == "card_choice":
 		_content.add_child(_label(L.t("card.choice"), "SmallLabel"))
+		_content.add_child(_label(L.t("decision.auto_close"), "SmallLabel"))
 		for opt in pending.get("options", []):
 			var oid := str(opt.get("id", ""))
 			var cmd := _legal_choice(oid)
 			var text := L.t(str(opt.get("title_key", oid)))
 			if not cmd.is_empty():
-				_content.add_child(_button(text, func() -> void: command_requested.emit(cmd), "PrimaryButton"))
+				var b := _decision_button(text, cmd, "PrimaryButton")
+				b.custom_minimum_size = Vector2(0, 50)
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				_content.add_child(b)
 	else:
 		_content.add_child(_button(L.t("ui.ok"), close, "PrimaryButton"))
 
@@ -800,95 +1178,191 @@ func _build_decision() -> void:
 func _build_buy() -> void:
 	var pending: Dictionary = state.get("pending", {})
 	var pid := str(pending.get("property_id", ""))
-	_content.add_child(_label(L.t("decision.buy_title")))
-	var bname := _label(_property_name(pid))
-	bname.add_theme_font_size_override("font_size", 22)
-	_content.add_child(bname)
 	var bspec := _property_spec(pid)
 	var bdist := str(bspec.get("district_id", ""))
+	var price := int(pending.get("price", 0))
+	var me := _player(_decision_pid())
+	var cash_now := int(me.get("cash", 0))
+	# Hero block: district chip, property name, brass price.
+	var chip_row := HBoxContainer.new()
+	chip_row.add_theme_constant_override("separation", 8)
 	if bdist != "":
-		_content.add_child(_kv(L.t("property.district"), L.t("district.%s.name" % bdist)))
-	_content.add_child(_kv(L.t("property.price"), "$%d" % int(pending.get("price", 0))))
+		chip_row.add_child(_chip(L.t("district.%s.name" % bdist), _district_color(bdist)))
+	chip_row.add_child(_chip(L.t("panel.property"), UiTheme.SLATE_DARK))
+	_content.add_child(chip_row)
+	var bname := _label(_property_name(pid))
+	bname.add_theme_font_size_override("font_size", 28)
+	_content.add_child(bname)
+	var stat_row := HBoxContainer.new()
+	stat_row.add_theme_constant_override("separation", 28)
+	stat_row.add_child(_stat_block(L.t("property.price"), _money(price), Color("#8A6512"), 30))
+	stat_row.add_child(_stat_block(L.t("hud.cash"), _money(cash_now), UiTheme.INK, 24))
+	if cash_now >= price:
+		stat_row.add_child(_stat_block(L.t("decision.cash_after"), _money(cash_now - price), UiTheme.GREEN_DARK, 24))
+	_content.add_child(stat_row)
 	var brents: Array = bspec.get("rent_levels", [])
 	if brents.size() >= 4:
-		_content.add_child(_kv(L.t("property.rent"), "Lv0 $%d / Lv1 $%d / Lv2 $%d / Lv3 $%d" % [
-			int(brents[0]), int(brents[1]), int(brents[2]), int(brents[3])]))
+		_content.add_child(_label(L.t("property.rent"), "SmallLabel"))
+		var rent_row := HBoxContainer.new()
+		rent_row.add_theme_constant_override("separation", 6)
+		for lv in 4:
+			rent_row.add_child(_chip("Lv%d  %s" % [lv, _money(int(brents[lv]))],
+				UiTheme.BRASS if lv == 0 else Color("#E9DFC8"), UiTheme.INK if lv == 0 else UiTheme.INK_SOFT))
+		_content.add_child(rent_row)
 	_content.add_child(_label(L.t("decision.buy_note"), "SmallLabel"))
 	if bool(pending.get("discounted", false)):
 		_content.add_child(_label(L.t("decision.discounted"), "MoneyLabel"))
+	_content.add_child(_label(L.t("decision.auto_close"), "SmallLabel"))
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
 	var buy := _legal_choice("buy")
 	var decline := _legal_choice("decline")
 	if not buy.is_empty():
-		row.add_child(_button(L.t("decision.buy", {"price": int(pending.get("price", 0))}),
-			func() -> void: command_requested.emit(buy), "PrimaryButton"))
+		var bb := _decision_button(L.t("decision.buy", {"price": price}), buy, "PrimaryButton")
+		bb.custom_minimum_size = Vector2(0, 52)
+		bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(bb)
 	else:
-		var b := _button(L.t("decision.buy", {"price": int(pending.get("price", 0))}), func() -> void: pass)
+		var b := _button(L.t("decision.buy", {"price": price}), func() -> void: pass, "PrimaryButton")
 		b.disabled = true
+		b.custom_minimum_size = Vector2(0, 52)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 	if not decline.is_empty():
-		row.add_child(_button(L.t("decision.decline"), func() -> void: command_requested.emit(decline)))
+		var db := _decision_button(L.t("decision.decline"), decline, "SecondaryButton")
+		db.custom_minimum_size = Vector2(140, 52)
+		row.add_child(db)
 	_content.add_child(row)
 
 func _build_airport() -> void:
 	var pending: Dictionary = state.get("pending", {})
-	_content.add_child(_label(L.t("decision.airport_title")))
+	var title := _label(L.t("decision.airport_title"))
+	title.add_theme_font_size_override("font_size", 22)
+	_content.add_child(title)
 	var fee := int(pending.get("fee", 60))
 	var free := bool(pending.get("free", false))
 	_content.add_child(_label(L.t("decision.fee", {"fee": fee}) if not free else L.t("decision.fly_free"), "SmallLabel"))
+	_content.add_child(_label(L.t("decision.auto_close"), "SmallLabel"))
 	for dest in pending.get("destinations", []):
 		var t := int(dest)
 		var choice := {"action": "fly", "tile_index": t}
 		var cmd := _legal_choice(choice)
 		if cmd.is_empty():
 			continue
-		var label := "%s  %s" % [L.t("tile.%d.name" % t), L.t("decision.fly_free") if free else L.t("decision.fly", {"fee": fee})]
-		_content.add_child(_button(label, func() -> void: command_requested.emit(cmd)))
+		var label := "%s  ·  %s" % [L.t("tile.%d.name" % t), L.t("decision.fly_free") if free else L.t("decision.fly", {"fee": fee})]
+		var b := _decision_button(label, cmd, "SecondaryButton")
+		b.custom_minimum_size = Vector2(0, 48)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_content.add_child(b)
 	var skip := _legal_choice({"action": "skip"})
 	if not skip.is_empty():
-		_content.add_child(_button(L.t("decision.skip"), func() -> void: command_requested.emit(skip)))
+		var sb := _decision_button(L.t("decision.skip"), skip, "SecondaryButton")
+		sb.custom_minimum_size = Vector2(0, 44)
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_content.add_child(sb)
 
 func _build_fork() -> void:
 	var pending: Dictionary = state.get("pending", {})
 	var from_tile := int(pending.get("tile_index", -1))
-	_content.add_child(_label(L.t("fork.current", {"tile": L.t("tile.%d.name" % from_tile) if from_tile >= 0 else "-"})))
-	_content.add_child(_label(L.t("fork.remaining", {"n": int(pending.get("remaining_steps", 0))})))
-	_content.add_child(_label(L.t("fork.step", {"step": int(pending.get("step_index", 1)), "total": int(pending.get("total_steps", 1))}), "SmallLabel"))
+	# Status chips: where you are, how far is left, which step of the roll.
+	var chip_row := HBoxContainer.new()
+	chip_row.add_theme_constant_override("separation", 8)
+	chip_row.add_child(_chip(L.t("fork.current", {"tile": L.t("tile.%d.name" % from_tile) if from_tile >= 0 else "-"}),
+		UiTheme.SLATE_DARK, Color.WHITE))
+	chip_row.add_child(_chip(L.t("fork.remaining", {"n": int(pending.get("remaining_steps", 0))}),
+		UiTheme.BRASS, UiTheme.SLATE_DARK))
+	chip_row.add_child(_chip(L.t("fork.step", {"step": int(pending.get("step_index", 1)), "total": int(pending.get("total_steps", 1))}),
+		Color("#E9DFC8"), UiTheme.INK_SOFT))
+	_content.add_child(chip_row)
 	_content.add_child(_label(L.t("fork.hint"), "SmallLabel"))
 	var options: Array = pending.get("options", [])
+	var narrow := get_viewport_rect().size.x < 980.0
+	var routes: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
+	routes.add_theme_constant_override("separation", 12)
+	_content.add_child(routes)
 	for oi in options.size():
 		var opt: Dictionary = options[oi]
 		var nx := int(opt.get("next_index", -1))
 		if nx < 0:
 			continue
 		var cmd := _legal_choice({"action": "take_route", "next_index": nx})
-		if cmd.is_empty():
-			continue
-		var route_name := L.t("fork.main") if oi == 0 else L.t("fork.branch")
+		var is_main := oi == 0
+		var route_name := L.t("fork.main") if is_main else L.t("fork.branch")
 		var box := PanelContainer.new()
 		box.theme_type_variation = "CardPanel"
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		routes.add_child(box)
 		var bv := VBoxContainer.new()
-		bv.add_theme_constant_override("separation", 4)
+		bv.add_theme_constant_override("separation", 6)
 		box.add_child(bv)
-		var head := _label("%s → %s" % [route_name, L.t("tile.%d.name" % nx)])
-		head.add_theme_font_size_override("font_size", 20)
-		bv.add_child(head)
-		var parts: Array[String] = []
-		for ti_v in (opt.get("preview", []) as Array):
-			var ti := int(ti_v)
-			var part := L.t("tile.%d.name" % ti)
+		# Route header: kind badge + first tile.
+		var head_row := HBoxContainer.new()
+		head_row.add_theme_constant_override("separation", 8)
+		head_row.add_child(_chip(route_name, UiTheme.BRASS if is_main else UiTheme.SLATE_DARK,
+			UiTheme.SLATE_DARK if is_main else Color.WHITE))
+		var first_name := _label(L.t("tile.%d.name" % nx))
+		first_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+		first_name.add_theme_font_size_override("font_size", 21)
+		first_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head_row.add_child(first_name)
+		var first_spec := _property_spec(str(nx))
+		if not first_spec.is_empty():
+			var fp := _label(_money(int(first_spec.get("price", 0))), "MoneyLabel")
+			fp.autowrap_mode = TextServer.AUTOWRAP_OFF
+			fp.custom_minimum_size = Vector2(72, 0)
+			fp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			head_row.add_child(fp)
+		bv.add_child(head_row)
+		# Preview flow: each upcoming tile as its own step row (the head
+		# already names the first tile, so rows start from the second).
+		var passes_start := false
+		var preview_list: Array = opt.get("preview", [])
+		for pi in preview_list.size():
+			var ti := int(preview_list[pi])
+			if ti == 0:
+				passes_start = true
+			if pi == 0:
+				continue
+			var step_row := HBoxContainer.new()
+			step_row.add_theme_constant_override("separation", 8)
+			var dot := PanelContainer.new()
+			dot.add_theme_stylebox_override("panel", UiTheme.flat(
+				UiTheme.BRASS if is_main else UiTheme.SLATE_SOFT, 6, Color.TRANSPARENT, 0, 0))
+			dot.custom_minimum_size = Vector2(10, 10)
+			dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			step_row.add_child(dot)
+			var tname := _label(L.t("tile.%d.name" % ti))
+			tname.autowrap_mode = TextServer.AUTOWRAP_OFF
+			tname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			step_row.add_child(tname)
 			var pspec := _property_spec(str(ti))
 			if not pspec.is_empty():
-				part += " $%d" % int(pspec.get("price", 0))
-			if ti == 0:
-				part += " (" + L.t("fork.pass_start") + ")"
-			parts.append(part)
-		bv.add_child(_label(L.t("fork.preview", {"tiles": " → ".join(PackedStringArray(parts))}), "SmallLabel"))
-		var btn := _button("%s：%s" % [route_name, L.t("tile.%d.name" % nx)],
-			func() -> void: command_requested.emit(cmd), "PrimaryButton" if oi == 0 else "")
-		btn.custom_minimum_size = Vector2(0, 48)
+				var price_l := _label(_money(int(pspec.get("price", 0))), "MoneyLabel")
+				price_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+				price_l.custom_minimum_size = Vector2(72, 0)
+				price_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				step_row.add_child(price_l)
+			elif ti == 0:
+				step_row.add_child(_chip(L.t("fork.pass_start"), UiTheme.GREEN_DARK, Color.WHITE))
+			bv.add_child(step_row)
+		if passes_start:
+			bv.add_child(_chip(L.t("fork.pass_start"), UiTheme.GREEN, Color.WHITE))
+		var spacer := Control.new()
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		spacer.custom_minimum_size = Vector2(0, 6)
+		bv.add_child(spacer)
+		if cmd.is_empty():
+			var dead := _button(L.t("hud.no_actions"), func() -> void: pass, "SecondaryButton")
+			dead.disabled = true
+			dead.custom_minimum_size = Vector2(0, 52)
+			bv.add_child(dead)
+			continue
+		var btn := _decision_button("%s · %s" % [L.t("fork.choose_route"), L.t("tile.%d.name" % nx)], cmd,
+			"PrimaryButton" if is_main else "SecondaryButton")
+		btn.custom_minimum_size = Vector2(0, 52)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bv.add_child(btn)
-		_content.add_child(box)
+	_content.add_child(_label(L.t("decision.auto_close"), "SmallLabel"))
 
 # --------------------------------------------------------------- detention
 func _build_detention() -> void:
@@ -1010,8 +1484,10 @@ func _build_settings() -> void:
 		AppSettings.set_value("language", langs[i]))
 	lang_row.add_child(lang_opt)
 	_content.add_child(lang_row)
+	_section("settings.audio")
 	_content.add_child(_slider_row("settings.master_volume", "master_volume"))
 	_content.add_child(_slider_row("settings.sfx_volume", "sfx_volume"))
+	_section("settings.gameplay")
 	var speed_row := HBoxContainer.new()
 	speed_row.add_theme_constant_override("separation", 10)
 	speed_row.add_child(_setting_label("settings.anim_speed"))

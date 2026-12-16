@@ -383,19 +383,39 @@ func _execute_command(cmd: Dictionary) -> void:
 		return
 	if _busy or animator.is_playing() or app_state != AppState.PLAYING:
 		return
+	# Stale decision signals (an old decision_id from a previous window)
+	# never reach Core and never disturb the window now on screen.
+	if str(cmd.get("type", "")) == "resolve_decision":
+		var pend_now = session.state.get("pending", null)
+		if not (pend_now is Dictionary) or int(cmd.get("decision_id", -1)) != int((pend_now as Dictionary).get("decision_id", -1)):
+			return
 	_busy = true
 	var result: Dictionary = session.execute(cmd)
 	if not bool(result.get("ok", false)):
 		_busy = false
 		_toast_error(str(result.get("error", "")))
 		return
+	var events: Array = result.get("events", [])
+	# Close the resolved decision window(s) by id the moment Core confirms
+	# the resolution — before any movement animation plays — so the player
+	# never sees a spent choice lingering (or clickable) during the walk.
+	for rid in _resolved_decision_ids(events):
+		panels.close_decision(int(rid))
 	animator.speed = AppSettings.anim_speed()
 	# Pawns stay at their pre-command spots until the animator walks them.
 	_sync_presentation(false)
-	await animator.play(result.get("events", []), _demo_mode)
+	await animator.play(events, _demo_mode)
 	_sync_presentation(true)
 	_busy = false
 	_finish_action()
+
+## decision_ids confirmed resolved by an event batch (DecisionResolved).
+func _resolved_decision_ids(events: Array) -> Array:
+	var out: Array = []
+	for ev in events:
+		if ev is Dictionary and str((ev as Dictionary).get("type", "")) == "DecisionResolved":
+			out.append(int((ev as Dictionary).get("decision_id", -1)))
+	return out
 
 func _finish_action() -> void:
 	if session == null:
@@ -404,15 +424,25 @@ func _finish_action() -> void:
 	if str(st.get("phase", "")) == "finished":
 		_show_game_over()
 		return
-	if panels.is_open():
-		var n := panels.current_name()
-		if n in ["decision", "buy", "airport", "card", "trade"]:
-			panels.close()
-		else:
-			panels.reopen()
+	_reconcile_panels_after_action()
 	_maybe_open_decision()
 	_maybe_run_ai()
 	_autosave()
+
+## Keeps an open panel in sync by decision_id, never by panel name: the
+## same pending decision refreshes in place; a resolved/stale window is
+## closed (by its own id); informational panels refresh with fresh state.
+func _reconcile_panels_after_action() -> void:
+	if panels == null or session == null:
+		return
+	if panels.is_decision_open():
+		if panels.reconcile_decision(session.state):
+			panels.state = session.state
+			panels.reopen()
+		return
+	if panels.is_open():
+		panels.state = session.state
+		panels.reopen()
 
 func _maybe_open_decision() -> void:
 	if _demo_mode:
@@ -422,8 +452,14 @@ func _maybe_open_decision() -> void:
 	if animator.is_playing():
 		return
 	var pending = session.state.get("pending", null)
-	if pending is Dictionary and int(pending.get("player_id", -1)) == 0:
-		panels.open("decision", session.state)
+	if not (pending is Dictionary) or int((pending as Dictionary).get("player_id", -1)) != 0:
+		return
+	var did := int((pending as Dictionary).get("decision_id", -1))
+	if panels.is_decision_open(did):
+		return
+	# A fresh decision (possibly chained in the same move) gets a fresh
+	# window bound to its own decision_id.
+	panels.open_decision(session.state)
 
 # --------------------------------------------------------------------- AI
 func _maybe_run_ai() -> void:
@@ -486,6 +522,10 @@ func _run_ai_loop() -> void:
 		if not bool(result.get("ok", false)):
 			push_warning("AI command failed: %s -> %s" % [str(cmd), str(result.get("error", ""))])
 			break
+		# AI-resolved decisions close their window by id too; no panel for
+		# an AI decision is ever left behind.
+		for rid in _resolved_decision_ids(result.get("events", [])):
+			panels.close_decision(int(rid))
 		animator.speed = AppSettings.anim_speed()
 		_sync_presentation(false)
 		await animator.play(result.get("events", []))
@@ -533,7 +573,20 @@ func _on_hud_action(action: String, cmd: Dictionary) -> void:
 			_open_pause()
 
 func _on_card_shown(card_id: String, deck: String) -> void:
-	panels.open("card", session.state if session != null else {}, {"card_id": card_id, "deck": deck})
+	if session == null:
+		return
+	var pending = session.state.get("pending", null)
+	# A choice card is a decision: show it through the decision window
+	# (bound to its decision_id) instead of an informational card panel
+	# that _finish_action would later have to guess-close by name.
+	if pending is Dictionary and str((pending as Dictionary).get("type", "")) == "card_choice" \
+			and int((pending as Dictionary).get("player_id", -1)) == 0:
+		panels.open_decision(session.state)
+		return
+	# Never overwrite a decision window that is already on screen.
+	if panels.is_decision_open():
+		return
+	panels.open("card", session.state, {"card_id": card_id, "deck": deck})
 
 func _on_tile_selected(tile_index: int) -> void:
 	_selected_tile = tile_index
@@ -675,6 +728,36 @@ func _find_legal(type: String) -> Dictionary:
 		if str(cmd.get("type", "")) == type:
 			return cmd
 	return {}
+
+## Capture/test helper: finds an RNG state whose next two dice are (a, b)
+## (same xorshift search as the core tests) so fork scenarios are stable.
+func _force_dice_pair(sess, a: int, b: int) -> void:
+	var x := 1
+	for cand in range(1, 400000):
+		var y := cand
+		y ^= (y << 13) & 0xFFFFFFFF
+		y ^= (y >> 17)
+		y ^= (y << 7) & 0xFFFFFFFF
+		var d1 := y % 6 + 1
+		y ^= (y << 13) & 0xFFFFFFFF
+		y ^= (y >> 17)
+		y ^= (y << 7) & 0xFFFFFFFF
+		var d2 := y % 6 + 1
+		if d1 == a and d2 == b:
+			x = cand
+			break
+	sess.state["rng_state"] = x
+
+## Finds a Button under `node` carrying meta key == value (capture drives
+## the real fork route buttons instead of fabricating commands).
+func _find_button_by_meta(node: Node, key: String, value: Variant) -> Button:
+	if node is Button and (node as Button).has_meta(key) and (node as Button).get_meta(key) == value:
+		return node as Button
+	for c in node.get_children():
+		var found := _find_button_by_meta(c, key, value)
+		if found != null:
+			return found
+	return null
 
 # ------------------------------------------------------------------ toast
 func _toast(text: String) -> void:
@@ -864,6 +947,42 @@ func _run_capture() -> void:
 	await get_tree().create_timer(0.4).timeout
 	await _shot("save_load")
 	panels.close()
+	# Pause menu shot.
+	_open_pause()
+	await get_tree().create_timer(0.4).timeout
+	await _shot("pause")
+	_resume()
+	# Deterministic fork shot: fresh game, human at tile 6, forced 1+2 roll
+	# lands on fork 8 with steps remaining, then the real route button is
+	# pressed (branch) and the window must be gone for the walk.
+	_start_game({"player_count": 2, "human_index": 0, "character_ids": ["agent", "banker"],
+		"difficulty": "normal", "seed": 20261216})
+	await get_tree().create_timer(0.5).timeout
+	if session != null:
+		var fp: Array = session.state.get("players", [])
+		if not fp.is_empty():
+			(fp[0] as Dictionary)["position"] = 6
+		session.state["current_player_index"] = 0
+		session.state["phase"] = "waiting_roll"
+		session.state["pending"] = null
+		_force_dice_pair(session, 1, 2)
+		var froll := _find_legal("roll_dice")
+		if not froll.is_empty():
+			await _execute_command(froll)
+			await get_tree().create_timer(0.4).timeout
+			var fpend = session.state.get("pending", null)
+			if fpend is Dictionary and str((fpend as Dictionary).get("type", "")) == "fork_choice" \
+					and panels.is_decision_open(int((fpend as Dictionary).get("decision_id", -1))):
+				_captured["fork"] = true
+				await _shot("fork")
+				var branch := _find_button_by_meta(panels, "choice_next_index", 36)
+				if branch != null:
+					branch.pressed.emit()
+					for guard3 in 400:
+						if not _busy and not animator.is_playing():
+							break
+						await get_tree().process_frame
+					print("capture fork: old decision closed=%s" % str(not panels.is_decision_open(int((fpend as Dictionary).get("decision_id", -1)))))
 	# Fast full playthrough: every seat is driven by the real AiController so a
 	# complete game (with decisions, cards, detention, trades, bankruptcy or the
 	# round limit) runs through the real presentation, capturing key moments.
@@ -911,6 +1030,9 @@ func _run_capture() -> void:
 
 ## Opens (and captures) a panel for the first time a notable state is reached.
 func _capture_key_moment(st: Dictionary, actor: int) -> void:
+	if actor == 1 and not _captured.has("hud_ai_turn"):
+		_captured["hud_ai_turn"] = true
+		await _shot("hud_ai_turn")
 	var pending = st.get("pending", null)
 	if pending is Dictionary:
 		var pt := str(pending.get("type", ""))

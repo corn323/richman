@@ -45,6 +45,9 @@ jobs:
       - name: Run board stand check (48 tiles)
         run: '"$GODOT_BIN" --headless --path GodotProject --script res://Tools/check_board_stands.gd'
 
+      - name: Run UI decision-flow test (decision_id lifecycle)
+        run: '"$GODOT_BIN" --headless --path GodotProject res://Tests/run_ui_decision.tscn'
+
       - name: Run 1,000-game simulation
         run: '"$GODOT_BIN" --headless --path GodotProject --script res://Tests/run_simulation.gd -- --games=1000 --seed=20261216'
 

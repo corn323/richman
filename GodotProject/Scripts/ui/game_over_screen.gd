@@ -32,8 +32,8 @@ func show_result(state: Dictionary, session = null) -> void:
 	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_center)
 	_panel = PanelContainer.new()
-	_panel.theme_type_variation = "CardPanel"
-	_panel.custom_minimum_size = Vector2(620, 0)
+	_panel.theme_type_variation = "ModalPanel"
+	_panel.custom_minimum_size = Vector2(660, 0)
 	_center.add_child(_panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 26)
@@ -49,7 +49,8 @@ func show_result(state: Dictionary, session = null) -> void:
 	_title.text = L.t("gameover.title")
 	col.add_child(_title)
 	_winner = Label.new()
-	_winner.add_theme_font_size_override("font_size", 24)
+	_winner.theme_type_variation = "GoldLabel"
+	_winner.add_theme_font_size_override("font_size", 30)
 	col.add_child(_winner)
 	col.add_child(HSeparator.new())
 	_rows = VBoxContainer.new()
@@ -61,10 +62,13 @@ func show_result(state: Dictionary, session = null) -> void:
 	var again := Button.new()
 	again.text = L.t("gameover.play_again")
 	again.theme_type_variation = "PrimaryButton"
+	again.custom_minimum_size = Vector2(180, 50)
 	again.pressed.connect(func() -> void: play_again_pressed.emit())
 	_buttons_row.add_child(again)
 	var menu := Button.new()
 	menu.text = L.t("gameover.main_menu")
+	menu.theme_type_variation = "SecondaryButton"
+	menu.custom_minimum_size = Vector2(180, 50)
 	menu.pressed.connect(func() -> void: main_menu_pressed.emit())
 	_buttons_row.add_child(menu)
 	_fill(state, session)
@@ -104,17 +108,37 @@ func _fill(state: Dictionary, session) -> void:
 		for k in props.keys():
 			if int(props[k].get("owner_id", -1)) == pid:
 				prop_count += 1
-		var cells := [
-			[str(rank + 1), 60], [_player_name(p), 160], ["$%d" % net, 120],
-			["$%d" % int(p.get("cash", 0)), 110], [str(prop_count), 90],
-		]
-		for cell in cells:
-			var l := Label.new()
-			l.text = str(cell[0])
-			l.custom_minimum_size = Vector2(cell[1], 0)
-			if rank == 0:
-				l.add_theme_color_override("font_color", Color("#b8860b"))
-			row.add_child(l)
+		# Rank medal chip, name, then money columns (net worth leads).
+		var medal_colors := [UiTheme.BRASS, UiTheme.SLATE_SOFT, Color("#A9714B"), Color("#8A97A5")]
+		var medal := PanelContainer.new()
+		var mc: Color = medal_colors[rank] if rank < medal_colors.size() else Color("#8A97A5")
+		medal.add_theme_stylebox_override("panel", UiTheme.flat(mc, 8, Color.TRANSPARENT, 0, 0))
+		medal.custom_minimum_size = Vector2(40, 30)
+		var ml := Label.new()
+		ml.text = str(rank + 1)
+		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ml.add_theme_color_override("font_color", Color.WHITE)
+		medal.add_child(ml)
+		row.add_child(medal)
+		var name_l := Label.new()
+		name_l.text = _player_name(p)
+		name_l.custom_minimum_size = Vector2(190, 0)
+		if rank == 0:
+			name_l.add_theme_color_override("font_color", Color("#8A6512"))
+		row.add_child(name_l)
+		var net_l := Label.new()
+		net_l.text = "$%d" % net
+		net_l.custom_minimum_size = Vector2(130, 0)
+		net_l.theme_type_variation = "MoneyLabel"
+		row.add_child(net_l)
+		var cash_l := Label.new()
+		cash_l.text = "$%d" % int(p.get("cash", 0))
+		cash_l.custom_minimum_size = Vector2(110, 0)
+		row.add_child(cash_l)
+		var prop_l := Label.new()
+		prop_l.text = str(prop_count)
+		prop_l.custom_minimum_size = Vector2(90, 0)
+		row.add_child(prop_l)
 		_rows.add_child(row)
 
 func _player_name(p: Dictionary) -> String:

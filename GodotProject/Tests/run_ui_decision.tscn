@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Tests/run_ui_decision.gd" id="1_uid"]
+
+[node name="RunUiDecision" type="Node"]
+script = ExtResource("1_uid")
