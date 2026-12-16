@@ -20,6 +20,7 @@ AUDIT = ROOT / "artifacts" / "screens" / "asset_audit.json"
 BOARD_DIR = GP / "Assets" / "musebot" / "board"
 
 LICENSE = "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)"
+LICENSE_BLENDER = "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)"
 
 
 def sha256_prefix(path: Path) -> str:
@@ -37,6 +38,8 @@ def parse_glb(path: Path) -> dict:
     gltf = json.loads(data[20:20 + chunk_len].decode("utf-8"))
     tris = 0
     accessors = gltf.get("accessors", [])
+    bounds_min = [float("inf")] * 3
+    bounds_max = [float("-inf")] * 3
     for mesh in gltf.get("meshes", []):
         for prim in mesh.get("primitives", []):
             acc_idx = prim.get("indices")
@@ -44,6 +47,11 @@ def parse_glb(path: Path) -> dict:
                 tris += accessors[acc_idx]["count"] // 3
             else:
                 tris += accessors[prim["attributes"]["POSITION"]]["count"] // 3
+            pos_acc = accessors[prim["attributes"]["POSITION"]]
+            for i in range(3):
+                bounds_min[i] = min(bounds_min[i], float(pos_acc["min"][i]))
+                bounds_max[i] = max(bounds_max[i], float(pos_acc["max"][i]))
+    dimensions = {k: round(bounds_max[i] - bounds_min[i], 3) for i, k in enumerate("xyz")}
     skins = gltf.get("skins", [])
     bones = sum(len(s.get("joints", [])) for s in skins)
     return {
@@ -55,6 +63,7 @@ def parse_glb(path: Path) -> dict:
         "animations": [a.get("name", "") for a in gltf.get("animations", [])],
         "file_size_bytes": len(data),
         "sha256_16": sha256_prefix(path),
+        "dimensions_m": dimensions,
     }
 
 
@@ -80,28 +89,65 @@ def main() -> int:
         entry["placeholder"] = False
         assets.append(entry)
 
-    board_used_in = {
-        "card_chance": "BoardView._facility_model (chance tiles)", "card_fate": "BoardView._facility_model (destiny tiles)",
-    }
+    # Legacy 32-tile board parts: retained on disk as fallback display only.
     for path in sorted(BOARD_DIR.glob("*.glb")):
         aid = path.stem
         info = parse_glb(path)
-        if aid.startswith("facility_"):
-            used = "BoardView._facility_model (facility tiles)"
-        elif aid.startswith("house_"):
-            used = "BoardView._update_property_visual (Lv1-Lv3 + district variants)"
-        else:
-            used = board_used_in.get(aid, "")
         assets.append({
             "asset_id": aid,
             "category": "board",
             "format": "glb",
             "filename": f"musebot/board/{path.name}",
             "source": "musebot-richman-asset-pack-v2",
-            "status": "integrated-musebot",
+            "status": "superseded-board48",
             "placeholder": False,
             "license_source": LICENSE,
             "godot_import": "ok (Tools/verify_musebot_assets.gd)",
+            "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
+            **info,
+        })
+
+    # Blender whole-map delivery (48-tile fork board).
+    blender_specs = [
+        ("board/board_blender_map.glb", "board_blender_map", "integrated-musebot",
+         "BoardView whole-map display (terrain/roads/discs/signs/baked houses+facilities)"),
+        ("facilities/bld_fac_airport.glb", "bld_fac_airport", "integrated-standalone",
+         "baked into board_blender_map (facility_airport_* nodes); standalone copy retained, not instantiated separately"),
+        ("facilities/bld_fac_bank.glb", "bld_fac_bank", "integrated-standalone",
+         "baked into board_blender_map (facility_bank node); standalone copy retained"),
+        ("facilities/bld_fac_hospital.glb", "bld_fac_hospital", "integrated-standalone",
+         "baked into board_blender_map (facility_hospital node); standalone copy retained"),
+        ("facilities/bld_fac_island.glb", "bld_fac_island", "integrated-standalone",
+         "baked into board_blender_map (facility_island node); standalone copy retained"),
+        ("facilities/bld_fac_merchant.glb", "bld_fac_merchant", "integrated-standalone",
+         "baked into board_blender_map (facility_merchant node); standalone copy retained"),
+        ("facilities/bld_fac_prison.glb", "bld_fac_prison", "integrated-standalone",
+         "baked into board_blender_map (facility_prison node); standalone copy retained"),
+        ("facilities/bld_fac_rest.glb", "bld_fac_rest", "integrated-standalone",
+         "baked into board_blender_map (facility_rest node); standalone copy retained"),
+        ("buildings/house_lv1.glb", "house_lv1_blender", "integrated-musebot",
+         "BoardView upgrade overlay Lv1 at baked plot transform (scale 0.6)"),
+        ("buildings/house_lv2.glb", "house_lv2_blender", "integrated-musebot",
+         "BoardView upgrade overlay Lv2 at baked plot transform (scale 0.6)"),
+        ("buildings/house_lv3.glb", "house_lv3_blender", "integrated-musebot",
+         "BoardView upgrade overlay Lv3 at baked plot transform (scale 0.6)"),
+    ]
+    for rel, aid, status, used in blender_specs:
+        path = GP / "Assets" / rel
+        if not path.exists():
+            print(f"WARNING missing blender asset {rel}")
+            continue
+        info = parse_glb(path)
+        assets.append({
+            "asset_id": aid,
+            "category": "board" if not aid.startswith("bld_fac") else "facility",
+            "format": "glb",
+            "filename": rel,
+            "source": "musebot-richman-blender-map",
+            "status": status,
+            "placeholder": False,
+            "license_source": LICENSE_BLENDER,
+            "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
             "used_in": used,
             **info,
         })
@@ -123,7 +169,7 @@ def main() -> int:
         "style": "stylized toy city (matt plastic / warm wood)",
         "notes": [
             "Characters are the formal MuseBot richman-asset-pack-v2 rigged GLBs (32 bones, ual_* clips), unified under Assets/characters/ (see character_map below). The former user-provided legacy static set was removed from the formal project; it remains in Git history / backup branch.",
-            "Board facilities, houses (Lv1-Lv3 + city/farm/seaside variants) and chance/fate cards are formal MuseBot GLBs in Assets/musebot/board/. The full-board GLBs (board_scene v1, board_scene_v3) are NOT integrated: the formal board is the procedural 32-tile BoardView; full-board candidates stay source-only under musebot/ (see source_only).",
+            "Board display is the MuseBot Blender whole-map (Assets/board/board_blender_map.glb, 48-tile fork board) with baked houses/facilities; dynamic upgrade houses come from Assets/buildings/house_lv{1,2,3}.glb. Legacy Assets/musebot/board/ parts are superseded-board48 (fallback display only, retained on disk). board_scene v1/v3 remain source-only (see source_only).",
             "Entries with placeholder=true are procedural MeshFactory geometry, not MuseBot deliveries.",
             "Regenerate: godot asset_audit.gd, then python GodotProject/Tools/build_manifest.py, then Tools/verify_musebot_assets.gd.",
         ],

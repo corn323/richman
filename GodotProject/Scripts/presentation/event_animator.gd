@@ -86,7 +86,7 @@ func _play_event(ev: Dictionary) -> void:
 			var pawn := board.pawn_at(int(ev.get("player_id", 0)))
 			if pawn != null and str(ev.get("purpose", "normal")) == "normal":
 				pawn.play_emote("dice_throw")
-			await board.roll_dice(int(dice[0]), int(dice[1]), 0.8)
+			await board.roll_dice(int(dice[0]), int(dice[1]), 0.8, pawn.position if pawn != null else Vector3(0, 1.0, 0))
 		"PawnStepped":
 			var duration: float = 0.26 / maxf(0.25, speed)
 			await board.hop_pawn(int(ev.get("player_id", 0)), int(ev.get("to", 0)), duration)

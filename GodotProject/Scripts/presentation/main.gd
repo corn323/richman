@@ -70,7 +70,7 @@ func _build_world() -> void:
 	sun.light_color = Color(1.0, 0.94, 0.84)
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.6
-	sun.directional_shadow_max_distance = 55.0
+	sun.directional_shadow_max_distance = 160.0
 	_world.add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.name = "Fill"
@@ -101,8 +101,8 @@ func _make_environment() -> Environment:
 	env.ambient_light_color = Color("#dfe8f2")
 	env.ambient_light_energy = 0.35
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.tonemap_exposure = 1.0
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.05
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.16
 	env.adjustment_contrast = 1.05
@@ -229,7 +229,7 @@ func _show_new_game() -> void:
 	new_game.setup(table["characters"], table["order"], data)
 	new_game.visible = true
 	camera.set_menu_mode(false)
-	camera.focus_on(Vector3(0, 0.3, 0), 24)
+	camera.focus_on(Vector3(0, 0.3, 0), 100)
 	board.show_menu_showcase(data)
 
 func _character_table() -> Dictionary:
@@ -307,7 +307,8 @@ func _enter_playing() -> void:
 	camera.set_menu_mode(false)
 	camera.set_follow_enabled(bool(AppSettings.get_value("camera_follow", true)))
 	if not players.is_empty():
-		camera.focus_on(board.tile_positions[int(players[0].get("position", 0))], 22)
+		camera.focus_on(board.tile_positions[int(players[0].get("position", 0))], 100)
+		camera.set_follow_node(board.pawn_at(0))
 	_maybe_open_decision()
 	_maybe_run_ai()
 
@@ -330,6 +331,7 @@ func _sync_presentation() -> void:
 		return
 	var st: Dictionary = session.state
 	board.sync_state(st, data)
+	camera.set_follow_node(board.pawn_at(int(st.get("current_player_index", 0))))
 	hud.refresh(st, session.get_legal_commands(0))
 	animator.set_player_names(_player_names())
 
@@ -555,7 +557,7 @@ func _show_game_over() -> void:
 	pause_menu.close()
 	game_over.show_result(session.state, session)
 	camera.set_follow_enabled(false)
-	camera.focus_on(Vector3(0, 0.3, 0), 28)
+	camera.focus_on(Vector3(0, 0.3, 0), 110)
 
 # ------------------------------------------------------------------ input
 func _unhandled_input(event: InputEvent) -> void:
@@ -590,7 +592,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			var p: Array = session.state.get("players", [])
 			var cur := int(session.state.get("current_player_index", 0))
 			if cur < p.size():
-				camera.focus_on(board.tile_positions[int(p[cur].get("position", 0))], 20)
+				camera.focus_on(board.tile_positions[int(p[cur].get("position", 0))], 85)
+				camera.set_follow_node(board.pawn_at(cur))
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
@@ -770,6 +773,24 @@ func _run_capture() -> void:
 		await _execute_command(roll)
 		await get_tree().create_timer(0.4).timeout
 		await _shot("after_roll")
+	# Street-level follow view: numbered discs must be countable from behind the pawn.
+	for guard2 in 4:
+		if session == null:
+			break
+		var pend_now = session.state.get("pending", null)
+		if not (pend_now is Dictionary) or int((pend_now as Dictionary).get("player_id", -1)) != 0:
+			break
+		var fcmd := _demo_command(0)
+		if fcmd.is_empty():
+			break
+		await _execute_command(fcmd)
+		await get_tree().create_timer(0.4).timeout
+	camera.set_follow_node(board.pawn_at(0))
+	camera.set_follow_enabled(true)
+	camera._target_distance = 9.0
+	camera._target_pitch = -38.0
+	await get_tree().create_timer(1.4).timeout
+	await _shot("follow_street")
 	# Panels opened by hand (all driven by the real session state).
 	panels.open("property", session.state, {"tile_index": 1})
 	await get_tree().create_timer(0.4).timeout
@@ -839,6 +860,7 @@ func _capture_key_moment(st: Dictionary, actor: int) -> void:
 			"card_choice": shot_name = "card"
 			"trade_offer": shot_name = "trade"
 			"airport_flight": shot_name = "airport"
+			"fork_choice": shot_name = "fork"
 		if shot_name != "" and not _captured.has(shot_name):
 			_captured[shot_name] = true
 			panels.open("decision", st)

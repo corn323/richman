@@ -62,3 +62,10 @@ richman/
 
 - 本機忽略產物（`Library/`、`Temp/`、`Logs/`、`UserSettings/`、舊 `bin/`、`obj/`、根目錄 `GOAL.md`、`SimulationResults.csv`）仍留在磁碟但不進 Git；如需釋放空間可另行由使用者刪除，本輪不代刪。
 - `musebot/` 展示場景（`project.godot` 等）不得作為遊戲入口，正式入口唯一為 `GodotProject/project.godot`。
+
+## 7. 第二輪：歷史/分支整理與 48 格 Blender 地圖（2026-12-16 補記）
+
+- 歷史：master 49 筆 squash 為單一 root commit（`b33c1c8`，`--force-with-lease` 推送）；分支 `backup/pre-gdscript-remake`、`phase1/core-rework` 依使用者指示刪除（遠端 phase1 已刪），僅剩 `master`；不建立新 tag、不發布新 Release（既有 `v0.1.0` 未更動）。決策見 D-034。
+- 本機整理：清除舊 Unity 殘留 `Library/`(1.76GB)、`Temp/`(2.02GB)、`Builds/`、`Logs/`、`UserSettings/`、`bin/`、`obj/`、根目錄 `Assets/`/`Tools/` 殘存與 `SimulationResults.csv`；根目錄現為 `.github/ .opencode/ artifacts/ docs/ GodotProject/ musebot/` 與主要文件，`git status` 乾淨。`artifacts/` 保留驗收截圖/模擬/效能輸出（不進 Git）；`GOAL.md`、`.opencode/`、`.godot/` 快取保留在本機。
+- Blender 交付整合：整圖/設施/房屋 GLB 搬入 `GodotProject/Assets/{board,facilities,buildings}/`（雜湊驗證後刪除交付包重複副本與 zip）；`tools/build_blender_map.py` → `musebot/tools/`；預覽圖 → `musebot/previews/`；`board_dice_data.json` 經 `GodotProject/Tools/build_board48_data.py` 併入正式 Data（原始檔留 `musebot/richman-blender-map/` 備查）；`easter_eggs.json`、`INTEGRATION.md`、`GOAL_PROMPT.md`、`board_fork_data.json` 留在 `musebot/richman-blender-map/` 來源區並由文件引用。
+- §6 第一項已於本輪處理完畢（見上）。

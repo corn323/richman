@@ -33,18 +33,19 @@
   "default_character": "agent",
   "airport_destinations": [
     1,
-    6,
-    10,
+    8,
     15,
-    20,
-    25
+    23,
+    29,
+    33
   ],
   "facility_tiles": [
-    5,
-    8,
-    14,
-    21,
-    29
+    17,
+    30,
+    36,
+    39,
+    42,
+    46
   ],
   "ai": {
     "easy_buy_reserve": 150,

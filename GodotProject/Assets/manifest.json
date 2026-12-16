@@ -1,11 +1,11 @@
 {
   "project": "Richman",
-  "generated_at_unix": 1797378419,
+  "generated_at_unix": 1797386304,
   "godot_version": "4.7.2-stable (official)",
   "style": "stylized toy city (matt plastic / warm wood)",
   "notes": [
     "Characters are the formal MuseBot richman-asset-pack-v2 rigged GLBs (32 bones, ual_* clips), unified under Assets/characters/ (see character_map below). The former user-provided legacy static set was removed from the formal project; it remains in Git history / backup branch.",
-    "Board facilities, houses (Lv1-Lv3 + city/farm/seaside variants) and chance/fate cards are formal MuseBot GLBs in Assets/musebot/board/. The full-board GLBs (board_scene v1, board_scene_v3) are NOT integrated: the formal board is the procedural 32-tile BoardView; full-board candidates stay source-only under musebot/ (see source_only).",
+    "Board display is the MuseBot Blender whole-map (Assets/board/board_blender_map.glb, 48-tile fork board) with baked houses/facilities; dynamic upgrade houses come from Assets/buildings/house_lv{1,2,3}.glb. Legacy Assets/musebot/board/ parts are superseded-board48 (fallback display only, retained on disk). board_scene v1/v3 remain source-only (see source_only).",
     "Entries with placeholder=true are procedural MeshFactory geometry, not MuseBot deliveries.",
     "Regenerate: godot asset_audit.gd, then python GodotProject/Tools/build_manifest.py, then Tools/verify_musebot_assets.gd."
   ],
@@ -1844,11 +1844,11 @@
       "format": "glb",
       "filename": "musebot/board/card_chance.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._facility_model (chance tiles)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 2980,
       "material_count": 2,
       "materials": [
@@ -1861,7 +1861,12 @@
         "ambient"
       ],
       "file_size_bytes": 126244,
-      "sha256_16": "5d3bc6563bfbed80"
+      "sha256_16": "5d3bc6563bfbed80",
+      "dimensions_m": {
+        "x": 0.66,
+        "y": 0.94,
+        "z": 0.1
+      }
     },
     {
       "asset_id": "card_fate",
@@ -1869,11 +1874,11 @@
       "format": "glb",
       "filename": "musebot/board/card_fate.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._facility_model (destiny tiles)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 2980,
       "material_count": 2,
       "materials": [
@@ -1886,7 +1891,12 @@
         "ambient"
       ],
       "file_size_bytes": 119424,
-      "sha256_16": "6175586bc097c62e"
+      "sha256_16": "6175586bc097c62e",
+      "dimensions_m": {
+        "x": 0.66,
+        "y": 0.94,
+        "z": 0.1
+      }
     },
     {
       "asset_id": "facility_airport",
@@ -1894,11 +1904,11 @@
       "format": "glb",
       "filename": "musebot/board/facility_airport.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._facility_model (facility tiles)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 21122,
       "material_count": 3,
       "materials": [
@@ -1912,7 +1922,12 @@
         "ambient"
       ],
       "file_size_bytes": 290148,
-      "sha256_16": "674af5aa4216e866"
+      "sha256_16": "674af5aa4216e866",
+      "dimensions_m": {
+        "x": 2.084,
+        "y": 2.02,
+        "z": 0.942
+      }
     },
     {
       "asset_id": "facility_bank",
@@ -1920,11 +1935,11 @@
       "format": "glb",
       "filename": "musebot/board/facility_bank.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._facility_model (facility tiles)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 6223,
       "material_count": 7,
       "materials": [
@@ -1942,7 +1957,12 @@
         "ambient"
       ],
       "file_size_bytes": 315352,
-      "sha256_16": "ba565d1c3f051024"
+      "sha256_16": "ba565d1c3f051024",
+      "dimensions_m": {
+        "x": 1.64,
+        "y": 1.726,
+        "z": 1.008
+      }
     },
     {
       "asset_id": "facility_hospital",
@@ -1950,11 +1970,11 @@
       "format": "glb",
       "filename": "musebot/board/facility_hospital.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._facility_model (facility tiles)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 8522,
       "material_count": 4,
       "materials": [
@@ -1967,7 +1987,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 327692,
-      "sha256_16": "ced11c3674d99128"
+      "sha256_16": "ced11c3674d99128",
+      "dimensions_m": {
+        "x": 2.084,
+        "y": 2.243,
+        "z": 1.34
+      }
     },
     {
       "asset_id": "facility_island",
@@ -1975,11 +2000,11 @@
       "format": "glb",
       "filename": "musebot/board/facility_island.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._facility_model (facility tiles)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 14422,
       "material_count": 6,
       "materials": [
@@ -1994,7 +2019,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 146296,
-      "sha256_16": "9efd1343d055b707"
+      "sha256_16": "9efd1343d055b707",
+      "dimensions_m": {
+        "x": 1.1,
+        "y": 2.015,
+        "z": 1.034
+      }
     },
     {
       "asset_id": "facility_merchant",
@@ -2002,11 +2032,11 @@
       "format": "glb",
       "filename": "musebot/board/facility_merchant.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._facility_model (facility tiles)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 20590,
       "material_count": 1,
       "materials": [
@@ -2018,7 +2048,12 @@
         "ambient"
       ],
       "file_size_bytes": 246772,
-      "sha256_16": "46c88e33705e5928"
+      "sha256_16": "46c88e33705e5928",
+      "dimensions_m": {
+        "x": 1.1,
+        "y": 1.1,
+        "z": 0.98
+      }
     },
     {
       "asset_id": "facility_prison",
@@ -2026,11 +2061,11 @@
       "format": "glb",
       "filename": "musebot/board/facility_prison.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._facility_model (facility tiles)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 11360,
       "material_count": 2,
       "materials": [
@@ -2041,7 +2076,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 157960,
-      "sha256_16": "d982155e991fd81e"
+      "sha256_16": "d982155e991fd81e",
+      "dimensions_m": {
+        "x": 1.1,
+        "y": 1.1,
+        "z": 0.78
+      }
     },
     {
       "asset_id": "house_lv1",
@@ -2049,11 +2089,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv1.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 5420,
       "material_count": 4,
       "materials": [
@@ -2066,7 +2106,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 135240,
-      "sha256_16": "3ac46eeadfc6c058"
+      "sha256_16": "3ac46eeadfc6c058",
+      "dimensions_m": {
+        "x": 1.286,
+        "y": 1.726,
+        "z": 1.028
+      }
     },
     {
       "asset_id": "house_lv1_city",
@@ -2074,11 +2119,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv1_city.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 5560,
       "material_count": 5,
       "materials": [
@@ -2092,7 +2137,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 150036,
-      "sha256_16": "aaa9f1ee124823b3"
+      "sha256_16": "aaa9f1ee124823b3",
+      "dimensions_m": {
+        "x": 1.286,
+        "y": 1.726,
+        "z": 1.028
+      }
     },
     {
       "asset_id": "house_lv1_farm",
@@ -2100,11 +2150,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv1_farm.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 5670,
       "material_count": 8,
       "materials": [
@@ -2121,7 +2171,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 152628,
-      "sha256_16": "90856a0c5542179c"
+      "sha256_16": "90856a0c5542179c",
+      "dimensions_m": {
+        "x": 1.286,
+        "y": 1.65,
+        "z": 1.028
+      }
     },
     {
       "asset_id": "house_lv1_seaside",
@@ -2129,11 +2184,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv1_seaside.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 8070,
       "material_count": 5,
       "materials": [
@@ -2147,7 +2202,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 167224,
-      "sha256_16": "30ed4a53f4a0525e"
+      "sha256_16": "30ed4a53f4a0525e",
+      "dimensions_m": {
+        "x": 1.286,
+        "y": 1.556,
+        "z": 1.034
+      }
     },
     {
       "asset_id": "house_lv2",
@@ -2155,11 +2215,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv2.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 11668,
       "material_count": 4,
       "materials": [
@@ -2172,7 +2232,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 190324,
-      "sha256_16": "da67e79fa1a477fe"
+      "sha256_16": "da67e79fa1a477fe",
+      "dimensions_m": {
+        "x": 1.828,
+        "y": 1.726,
+        "z": 1.14
+      }
     },
     {
       "asset_id": "house_lv2_city",
@@ -2180,11 +2245,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv2_city.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 11808,
       "material_count": 4,
       "materials": [
@@ -2197,7 +2262,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 193384,
-      "sha256_16": "0d51dbe7b7d61dc4"
+      "sha256_16": "0d51dbe7b7d61dc4",
+      "dimensions_m": {
+        "x": 1.828,
+        "y": 1.726,
+        "z": 1.14
+      }
     },
     {
       "asset_id": "house_lv2_farm",
@@ -2205,11 +2275,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv2_farm.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 11918,
       "material_count": 8,
       "materials": [
@@ -2226,7 +2296,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 207772,
-      "sha256_16": "52cd8ff2ca596ff3"
+      "sha256_16": "52cd8ff2ca596ff3",
+      "dimensions_m": {
+        "x": 1.828,
+        "y": 1.688,
+        "z": 1.14
+      }
     },
     {
       "asset_id": "house_lv2_seaside",
@@ -2234,11 +2309,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv2_seaside.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 14318,
       "material_count": 5,
       "materials": [
@@ -2252,7 +2327,12 @@
       "bones": 0,
       "animations": [],
       "file_size_bytes": 222312,
-      "sha256_16": "5ed41fee9588b6d9"
+      "sha256_16": "5ed41fee9588b6d9",
+      "dimensions_m": {
+        "x": 1.828,
+        "y": 1.688,
+        "z": 1.14
+      }
     },
     {
       "asset_id": "house_lv3",
@@ -2260,11 +2340,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv3.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 8442,
       "material_count": 4,
       "materials": [
@@ -2279,7 +2359,12 @@
         "ambient"
       ],
       "file_size_bytes": 288300,
-      "sha256_16": "c6a79be30677af5e"
+      "sha256_16": "c6a79be30677af5e",
+      "dimensions_m": {
+        "x": 1.37,
+        "y": 2.82,
+        "z": 1.402
+      }
     },
     {
       "asset_id": "house_lv3_city",
@@ -2287,11 +2372,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv3_city.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 8566,
       "material_count": 5,
       "materials": [
@@ -2307,7 +2392,12 @@
         "ambient"
       ],
       "file_size_bytes": 303064,
-      "sha256_16": "fd68e740cf4f8b41"
+      "sha256_16": "fd68e740cf4f8b41",
+      "dimensions_m": {
+        "x": 1.37,
+        "y": 2.82,
+        "z": 1.402
+      }
     },
     {
       "asset_id": "house_lv3_farm",
@@ -2315,11 +2405,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv3_farm.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 8530,
       "material_count": 8,
       "materials": [
@@ -2338,7 +2428,12 @@
         "ambient"
       ],
       "file_size_bytes": 305628,
-      "sha256_16": "ee8e337dd054b1f7"
+      "sha256_16": "ee8e337dd054b1f7",
+      "dimensions_m": {
+        "x": 1.37,
+        "y": 2.82,
+        "z": 1.402
+      }
     },
     {
       "asset_id": "house_lv3_seaside",
@@ -2346,11 +2441,11 @@
       "format": "glb",
       "filename": "musebot/board/house_lv3_seaside.glb",
       "source": "musebot-richman-asset-pack-v2",
-      "status": "integrated-musebot",
+      "status": "superseded-board48",
       "placeholder": false,
       "license_source": "MuseBot richman-asset-pack-v2 / richman-map-models (Quaternius UAL rig + clips, CC0; see docs/ASSET_LICENSES.md)",
       "godot_import": "ok (Tools/verify_musebot_assets.gd)",
-      "used_in": "BoardView._update_property_visual (Lv1-Lv3 + district variants)",
+      "used_in": "fallback procedural BoardView only (when board_blender_map.glb is missing); superseded 2026-12-16 by the 48-tile Blender map",
       "triangles": 11070,
       "material_count": 5,
       "materials": [
@@ -2366,172 +2461,428 @@
         "ambient"
       ],
       "file_size_bytes": 317524,
-      "sha256_16": "28079a54b2a312ba"
+      "sha256_16": "28079a54b2a312ba",
+      "dimensions_m": {
+        "x": 1.37,
+        "y": 2.82,
+        "z": 1.402
+      }
+    },
+    {
+      "asset_id": "board_blender_map",
+      "category": "board",
+      "format": "glb",
+      "filename": "board/board_blender_map.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-musebot",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "BoardView whole-map display (terrain/roads/discs/signs/baked houses+facilities)",
+      "triangles": 441393,
+      "material_count": 44,
+      "materials": [
+        "terrain_mat",
+        "water",
+        "asphalt",
+        "line",
+        "walk",
+        "curb",
+        "teal",
+        "chev",
+        "wood_dark",
+        "wood",
+        "stone",
+        "leaf",
+        "white",
+        "navy",
+        "red",
+        "gold",
+        "leaf2",
+        "wall_harbor",
+        "trim",
+        "roof_harbor",
+        "glass_warm",
+        "glass",
+        "black",
+        "orange",
+        "pink",
+        "mint",
+        "wall_oldtown",
+        "roof_oldtown",
+        "sand",
+        "purple",
+        "wall_arts",
+        "roof_arts",
+        "wall_skyline",
+        "roof_skyline",
+        "trunk",
+        "wall_tech",
+        "roof_tech",
+        "wall_green",
+        "roof_green",
+        "skin",
+        "rock",
+        "rock.001",
+        "rock.002",
+        "leaf_pine"
+      ],
+      "textures": 0,
+      "bones": 0,
+      "animations": [],
+      "file_size_bytes": 15231760,
+      "sha256_16": "cd034130a4b5909c",
+      "dimensions_m": {
+        "x": 210.0,
+        "y": 11.9,
+        "z": 155.0
+      }
     },
     {
       "asset_id": "bld_fac_airport",
-      "filename": "(procedural:mesh_factory.facility)",
       "category": "facility",
-      "format": "procedural",
-      "dimensions_m": {
-        "x": 1.6,
-        "y": 1.2,
-        "z": 1.6
-      },
-      "origin": "bottom_center",
-      "facing": "-Z",
+      "format": "glb",
+      "filename": "facilities/bld_fac_airport.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-standalone",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "baked into board_blender_map (facility_airport_* nodes); standalone copy retained, not instantiated separately",
+      "triangles": 11838,
+      "material_count": 9,
       "materials": [
-        "shared cached StandardMaterial3D (MeshFactory.material)"
+        "stone",
+        "white",
+        "trim",
+        "navy",
+        "glass_warm",
+        "glass",
+        "wood",
+        "gold",
+        "black"
       ],
-      "textures": [],
+      "textures": 0,
+      "bones": 0,
       "animations": [],
-      "rig": "none",
-      "collision": "none (presentation only; tile picking is math-based)",
-      "triangles": "low-poly primitives (BoxMesh/CylinderMesh/SphereMesh/PrimitiveMesh, cached)",
-      "source": "procedural (MeshFactory/BoardView)",
-      "status": "placeholder",
-      "license_source": "generated in-project (no external asset)",
-      "used_in": "Scripts/visual/board_view.gd + mesh_factory.gd",
-      "notes": "Facility dressing on its tile.",
-      "placeholder": true
+      "file_size_bytes": 347456,
+      "sha256_16": "b7a7a77da0f0acea",
+      "dimensions_m": {
+        "x": 9.074,
+        "y": 7.25,
+        "z": 4.68
+      }
     },
     {
       "asset_id": "bld_fac_bank",
-      "filename": "(procedural:mesh_factory.facility)",
       "category": "facility",
-      "format": "procedural",
-      "dimensions_m": {
-        "x": 1.6,
-        "y": 1.2,
-        "z": 1.6
-      },
-      "origin": "bottom_center",
-      "facing": "-Z",
+      "format": "glb",
+      "filename": "facilities/bld_fac_bank.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-standalone",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "baked into board_blender_map (facility_bank node); standalone copy retained",
+      "triangles": 4380,
+      "material_count": 8,
       "materials": [
-        "shared cached StandardMaterial3D (MeshFactory.material)"
+        "stone",
+        "white",
+        "trim",
+        "navy",
+        "glass_warm",
+        "glass",
+        "wood",
+        "gold"
       ],
-      "textures": [],
+      "textures": 0,
+      "bones": 0,
       "animations": [],
-      "rig": "none",
-      "collision": "none (presentation only; tile picking is math-based)",
-      "triangles": "low-poly primitives (BoxMesh/CylinderMesh/SphereMesh/PrimitiveMesh, cached)",
-      "source": "procedural (MeshFactory/BoardView)",
-      "status": "placeholder",
-      "license_source": "generated in-project (no external asset)",
-      "used_in": "Scripts/visual/board_view.gd + mesh_factory.gd",
-      "notes": "Facility dressing on its tile.",
-      "placeholder": true
+      "file_size_bytes": 149684,
+      "sha256_16": "a0af2c68e3376070",
+      "dimensions_m": {
+        "x": 7.1,
+        "y": 5.06,
+        "z": 6.225
+      }
     },
     {
       "asset_id": "bld_fac_hospital",
-      "filename": "(procedural:mesh_factory.facility)",
       "category": "facility",
-      "format": "procedural",
-      "dimensions_m": {
-        "x": 1.6,
-        "y": 1.2,
-        "z": 1.6
-      },
-      "origin": "bottom_center",
-      "facing": "-Z",
+      "format": "glb",
+      "filename": "facilities/bld_fac_hospital.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-standalone",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "baked into board_blender_map (facility_hospital node); standalone copy retained",
+      "triangles": 3900,
+      "material_count": 9,
       "materials": [
-        "shared cached StandardMaterial3D (MeshFactory.material)"
+        "stone",
+        "white",
+        "trim",
+        "teal",
+        "glass_warm",
+        "glass",
+        "wood",
+        "gold",
+        "red"
       ],
-      "textures": [],
+      "textures": 0,
+      "bones": 0,
       "animations": [],
-      "rig": "none",
-      "collision": "none (presentation only; tile picking is math-based)",
-      "triangles": "low-poly primitives (BoxMesh/CylinderMesh/SphereMesh/PrimitiveMesh, cached)",
-      "source": "procedural (MeshFactory/BoardView)",
-      "status": "placeholder",
-      "license_source": "generated in-project (no external asset)",
-      "used_in": "Scripts/visual/board_view.gd + mesh_factory.gd",
-      "notes": "Facility dressing on its tile.",
-      "placeholder": true
+      "file_size_bytes": 159460,
+      "sha256_16": "83715162b746e055",
+      "dimensions_m": {
+        "x": 6.7,
+        "y": 6.36,
+        "z": 5.542
+      }
     },
     {
       "asset_id": "bld_fac_island",
-      "filename": "(procedural:mesh_factory.facility)",
       "category": "facility",
-      "format": "procedural",
-      "dimensions_m": {
-        "x": 1.6,
-        "y": 1.2,
-        "z": 1.6
-      },
-      "origin": "bottom_center",
-      "facing": "-Z",
+      "format": "glb",
+      "filename": "facilities/bld_fac_island.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-standalone",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "baked into board_blender_map (facility_island node); standalone copy retained",
+      "triangles": 328,
+      "material_count": 2,
       "materials": [
-        "shared cached StandardMaterial3D (MeshFactory.material)"
+        "sand",
+        "leaf2"
       ],
-      "textures": [],
+      "textures": 0,
+      "bones": 0,
       "animations": [],
-      "rig": "none",
-      "collision": "none (presentation only; tile picking is math-based)",
-      "triangles": "low-poly primitives (BoxMesh/CylinderMesh/SphereMesh/PrimitiveMesh, cached)",
-      "source": "procedural (MeshFactory/BoardView)",
-      "status": "placeholder",
-      "license_source": "generated in-project (no external asset)",
-      "used_in": "Scripts/visual/board_view.gd + mesh_factory.gd",
-      "notes": "Facility dressing on its tile.",
-      "placeholder": true
-    },
-    {
-      "asset_id": "bld_fac_jail",
-      "filename": "(procedural:mesh_factory.facility)",
-      "category": "facility",
-      "format": "procedural",
+      "file_size_bytes": 13668,
+      "sha256_16": "bdb8e44adf964897",
       "dimensions_m": {
-        "x": 1.6,
-        "y": 1.2,
-        "z": 1.6
-      },
-      "origin": "bottom_center",
-      "facing": "-Z",
-      "materials": [
-        "shared cached StandardMaterial3D (MeshFactory.material)"
-      ],
-      "textures": [],
-      "animations": [],
-      "rig": "none",
-      "collision": "none (presentation only; tile picking is math-based)",
-      "triangles": "low-poly primitives (BoxMesh/CylinderMesh/SphereMesh/PrimitiveMesh, cached)",
-      "source": "procedural (MeshFactory/BoardView)",
-      "status": "placeholder",
-      "license_source": "generated in-project (no external asset)",
-      "used_in": "Scripts/visual/board_view.gd + mesh_factory.gd",
-      "notes": "Facility dressing on its tile.",
-      "placeholder": true
+        "x": 5.059,
+        "y": 0.825,
+        "z": 5.111
+      }
     },
     {
       "asset_id": "bld_fac_merchant",
-      "filename": "(procedural:mesh_factory.facility)",
       "category": "facility",
-      "format": "procedural",
-      "dimensions_m": {
-        "x": 1.6,
-        "y": 1.2,
-        "z": 1.6
-      },
-      "origin": "bottom_center",
-      "facing": "-Z",
+      "format": "glb",
+      "filename": "facilities/bld_fac_merchant.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-standalone",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "baked into board_blender_map (facility_merchant node); standalone copy retained",
+      "triangles": 4558,
+      "material_count": 10,
       "materials": [
-        "shared cached StandardMaterial3D (MeshFactory.material)"
+        "wood",
+        "wood_dark",
+        "purple",
+        "gold",
+        "red",
+        "teal",
+        "orange",
+        "mint",
+        "skin",
+        "navy"
       ],
-      "textures": [],
+      "textures": 0,
+      "bones": 0,
       "animations": [],
-      "rig": "none",
-      "collision": "none (presentation only; tile picking is math-based)",
-      "triangles": "low-poly primitives (BoxMesh/CylinderMesh/SphereMesh/PrimitiveMesh, cached)",
-      "source": "procedural (MeshFactory/BoardView)",
-      "status": "placeholder",
-      "license_source": "generated in-project (no external asset)",
-      "used_in": "Scripts/visual/board_view.gd + mesh_factory.gd",
-      "notes": "Facility dressing on its tile.",
-      "placeholder": true
+      "file_size_bytes": 151752,
+      "sha256_16": "fb3abc677cdfec07",
+      "dimensions_m": {
+        "x": 5.15,
+        "y": 4.005,
+        "z": 2.975
+      }
+    },
+    {
+      "asset_id": "bld_fac_prison",
+      "category": "facility",
+      "format": "glb",
+      "filename": "facilities/bld_fac_prison.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-standalone",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "baked into board_blender_map (facility_prison node); standalone copy retained",
+      "triangles": 15698,
+      "material_count": 8,
+      "materials": [
+        "stone",
+        "trim",
+        "navy",
+        "glass_warm",
+        "black",
+        "glass",
+        "wood",
+        "gold"
+      ],
+      "textures": 0,
+      "bones": 0,
+      "animations": [],
+      "file_size_bytes": 471220,
+      "sha256_16": "7a79ace80b5f641c",
+      "dimensions_m": {
+        "x": 10.85,
+        "y": 5.825,
+        "z": 7.625
+      }
     },
     {
       "asset_id": "bld_fac_rest",
+      "category": "facility",
+      "format": "glb",
+      "filename": "facilities/bld_fac_rest.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-standalone",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "baked into board_blender_map (facility_rest node); standalone copy retained",
+      "triangles": 1524,
+      "material_count": 4,
+      "materials": [
+        "trim",
+        "teal",
+        "stone",
+        "white"
+      ],
+      "textures": 0,
+      "bones": 0,
+      "animations": [],
+      "file_size_bytes": 56380,
+      "sha256_16": "2344620e36c8e50c",
+      "dimensions_m": {
+        "x": 3.897,
+        "y": 3.775,
+        "z": 4.5
+      }
+    },
+    {
+      "asset_id": "house_lv1_blender",
+      "category": "board",
+      "format": "glb",
+      "filename": "buildings/house_lv1.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-musebot",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "BoardView upgrade overlay Lv1 at baked plot transform (scale 0.6)",
+      "triangles": 4152,
+      "material_count": 13,
+      "materials": [
+        "stone",
+        "wall_harbor",
+        "trim",
+        "roof_harbor",
+        "glass_warm",
+        "glass",
+        "wood",
+        "gold",
+        "black",
+        "orange",
+        "red",
+        "pink",
+        "mint"
+      ],
+      "textures": 0,
+      "bones": 0,
+      "animations": [],
+      "file_size_bytes": 154820,
+      "sha256_16": "3c7e0a233d9f2fbe",
+      "dimensions_m": {
+        "x": 4.5,
+        "y": 3.66,
+        "z": 5.492
+      }
+    },
+    {
+      "asset_id": "house_lv2_blender",
+      "category": "board",
+      "format": "glb",
+      "filename": "buildings/house_lv2.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-musebot",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "BoardView upgrade overlay Lv2 at baked plot transform (scale 0.6)",
+      "triangles": 3088,
+      "material_count": 10,
+      "materials": [
+        "stone",
+        "wall_oldtown",
+        "trim",
+        "roof_oldtown",
+        "glass_warm",
+        "glass",
+        "wood",
+        "gold",
+        "wood_dark",
+        "black"
+      ],
+      "textures": 0,
+      "bones": 0,
+      "animations": [],
+      "file_size_bytes": 128876,
+      "sha256_16": "af0da5902cc3d638",
+      "dimensions_m": {
+        "x": 5.0,
+        "y": 6.281,
+        "z": 4.643
+      }
+    },
+    {
+      "asset_id": "house_lv3_blender",
+      "category": "board",
+      "format": "glb",
+      "filename": "buildings/house_lv3.glb",
+      "source": "musebot-richman-blender-map",
+      "status": "integrated-musebot",
+      "placeholder": false,
+      "license_source": "MuseBot richman-blender-map (original procedural Blender models; tile-sign font Noto Sans CJK SIL OFL; see docs/ASSET_LICENSES.md)",
+      "godot_import": "ok (Godot 4.7.2 headless import 2026-12-16)",
+      "used_in": "BoardView upgrade overlay Lv3 at baked plot transform (scale 0.6)",
+      "triangles": 5104,
+      "material_count": 10,
+      "materials": [
+        "stone",
+        "wall_arts",
+        "trim",
+        "roof_arts",
+        "glass_warm",
+        "glass",
+        "wood",
+        "gold",
+        "navy",
+        "black"
+      ],
+      "textures": 0,
+      "bones": 0,
+      "animations": [],
+      "file_size_bytes": 207660,
+      "sha256_16": "3e4243e423d2ebe0",
+      "dimensions_m": {
+        "x": 5.2,
+        "y": 6.381,
+        "z": 4.684
+      }
+    },
+    {
+      "asset_id": "bld_fac_jail",
       "filename": "(procedural:mesh_factory.facility)",
       "category": "facility",
       "format": "procedural",

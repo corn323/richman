@@ -105,6 +105,52 @@ static func _tile_score(session, pid: int, tile_index: int) -> int:
 	return -int(rent_levels[clampi(int(ps.get("level", 0)), 0, 3)]) * 2
 
 
+static func _nexts_of(session, idx: int) -> Array:
+	var by: Dictionary = session.data.get("board_by_index") as Dictionary
+	var tile: Dictionary = by.get(idx, {})
+	var nx = tile.get("next", null)
+	if nx is Array and not (nx as Array).is_empty():
+		return (nx as Array).duplicate()
+	var n := (session.data.get("board") as Array).size()
+	return [(idx + 1) % maxi(1, n)]
+
+
+static func _walk_main(session, pos: int, steps: int) -> Array:
+	# Tiles visited walking `steps` edges always taking the first next edge.
+	var out: Array = []
+	var cur := pos
+	for i in steps:
+		var nn := _nexts_of(session, cur)
+		if nn.is_empty():
+			break
+		cur = int(nn[0])
+		out.append(cur)
+	return out
+
+
+static func _bfs_path(session, from_idx: int, to_idx: int) -> Array:
+	if from_idx == to_idx:
+		return []
+	var prev := {from_idx: -1}
+	var queue: Array = [from_idx]
+	while not queue.is_empty():
+		var cur := int(queue.pop_front())
+		for nv in _nexts_of(session, cur):
+			var nb := int(nv)
+			if prev.has(nb):
+				continue
+			prev[nb] = cur
+			if nb == to_idx:
+				var path: Array = []
+				var c := nb
+				while c != from_idx and c >= 0:
+					path.push_front(c)
+					c = int(prev.get(c, -1))
+				return path
+			queue.append(nb)
+	return []
+
+
 static func _find_cmd(legal: Array, ctype: String) -> Dictionary:
 	for c in legal:
 		if str(c.get("type", "")) == ctype:
@@ -267,20 +313,20 @@ static func _choose_move_skill(session, pid: int, legal: Array, diff: String) ->
 				continue
 			var params2: Dictionary = c.get("params", {})
 			var steps := int(params2.get("steps", 1))
-			var dest := (pos + steps) % 32
+			var walked := _walk_main(session, pos, steps)
+			var dest := int(walked[walked.size() - 1]) if not walked.is_empty() else pos
 			if _tile_score(session, pid, dest) >= 70 and _chance(session, 22 + steps, prob):
 				return c
 	elif cid == "tour_guide":
 		var sk := _find_cmd(legal, "use_active_skill")
 		if sk.is_empty():
 			return {}
-		var dest2 := pos
-		for i in range(1, 33):
-			var cand := (pos + i) % 32
-			if cand in [5, 8, 14, 21, 29]:
-				dest2 = cand
-				break
-		if dest2 in [5, 8, 14] and _chance(session, 23, prob):
+		var best_len := 999999
+		for f_v in (session.data.get("facility_tile_indices") as Array):
+			var pth := _bfs_path(session, pos, int(f_v))
+			if not pth.is_empty() and pth.size() < best_len:
+				best_len = pth.size()
+		if best_len <= 12 and _chance(session, 23, prob):
 			return sk
 	return {}
 
@@ -647,12 +693,41 @@ static func _choose_pending(session, pid: int, pending: Dictionary) -> Dictionar
 						proposer_other += 1
 					if ott2 != str(v) and _owns(session, pid, ott2):
 						mine += 1
-				if proposer_other == 2 or mine == 2:
+				if tiles2.size() >= 3 and (proposer_other == tiles2.size() - 1 or mine == tiles2.size() - 1):
 					accept = offer_val >= int(float(request_val) * premium)
 					break
 		for c in legal:
 			if str(c.get("choice", "")) == ("accept" if accept else "decline"):
 				return c
+		return legal[0] if not legal.is_empty() else {}
+	if ptype == "fork_choice":
+		var remaining := int(pending.get("remaining_steps", 1))
+		var best_next := -1
+		var best_sc := -999999
+		for o in (pending.get("options", []) as Array):
+			var nx := int((o as Dictionary).get("next_index", -1))
+			if nx < 0:
+				continue
+			var path: Array = [nx]
+			var cur := nx
+			for k2 in maxi(0, remaining - 1):
+				var nn2 := _nexts_of(session, cur)
+				if nn2.is_empty():
+					break
+				cur = int(nn2[0])
+				path.append(cur)
+			var sc := _tile_score(session, pid, cur)
+			if path.has(0):
+				sc += 60
+			for t_v3 in path:
+				sc += maxi(0, _tile_score(session, pid, int(t_v3))) / 8
+			if sc > best_sc:
+				best_sc = sc
+				best_next = nx
+		for c2 in legal:
+			var ch2 = c2.get("choice", null)
+			if ch2 is Dictionary and int((ch2 as Dictionary).get("next_index", -99)) == best_next:
+				return c2
 		return legal[0] if not legal.is_empty() else {}
 	# generic fallback: decline/skip preference
 	for pref in ["decline", "skip"]:
@@ -679,7 +754,8 @@ static func _option_value(session, pid: int, eff: Dictionary) -> int:
 			return int(spec.get("price", 100))
 		"move_forward":
 			var pos := int(_player(session, pid).get("position", 0))
-			var dest := (pos + int(eff.get("steps", 0))) % 32
+			var walked2 := _walk_main(session, pos, int(eff.get("steps", 0)))
+			var dest := int(walked2[walked2.size() - 1]) if not walked2.is_empty() else pos
 			return 40 + _tile_score(session, pid, dest)
 		"lose_money":
 			return -int(eff.get("amount", 0))
@@ -725,7 +801,7 @@ static func choose_trade(session, player_id: int) -> Dictionary:
 				var ott: String = session.get_property_id_for_tile(int(ti_v))
 				if ott != str(k) and _owns(session, player_id, ott):
 					mine_other += 1
-			if mine_other == 2:
+			if tiles.size() >= 3 and mine_other == tiles.size() - 1:
 				var market := _prop_value(session, str(k))
 				# Pay the completion premium the acceptor demands; skip the
 				# trade entirely if we cannot afford it (no lowball spam).

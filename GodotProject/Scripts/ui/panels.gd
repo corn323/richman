@@ -514,6 +514,8 @@ func _build_decision() -> void:
 			_build_card()
 		"trade_offer":
 			_build_trade()
+		"fork_choice":
+			_build_fork()
 		_:
 			_content.add_child(_label(str(pending.get("type", "")), "SmallLabel"))
 
@@ -556,6 +558,26 @@ func _build_airport() -> void:
 	var skip := _legal_choice({"action": "skip"})
 	if not skip.is_empty():
 		_content.add_child(_button(L.t("decision.skip"), func() -> void: command_requested.emit(skip)))
+
+func _build_fork() -> void:
+	var pending: Dictionary = state.get("pending", {})
+	_content.add_child(_label(L.t("fork.title")))
+	_content.add_child(_label(L.t("fork.hint"), "SmallLabel"))
+	var options: Array = pending.get("options", [])
+	for oi in options.size():
+		var opt: Dictionary = options[oi]
+		var nx := int(opt.get("next_index", -1))
+		if nx < 0:
+			continue
+		var cmd := _legal_choice({"action": "take_route", "next_index": nx})
+		if cmd.is_empty():
+			continue
+		var route_name := L.t("fork.main") if oi == 0 else L.t("fork.branch")
+		var preview_names: Array[String] = []
+		for ti_v in (opt.get("preview", []) as Array):
+			preview_names.append(L.t("tile.%d.name" % int(ti_v)))
+		var label := "%s：%s（%s）" % [route_name, L.t("tile.%d.name" % nx), L.t("fork.preview", {"tiles": " → ".join(PackedStringArray(preview_names))})]
+		_content.add_child(_button(label, func() -> void: command_requested.emit(cmd), "PrimaryButton" if oi == 0 else ""))
 
 # --------------------------------------------------------------- detention
 func _build_detention() -> void:

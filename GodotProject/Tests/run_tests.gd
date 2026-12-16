@@ -84,7 +84,7 @@ func invariants(s, ctx: String) -> void:
 		check(int(p.get("debt", -1)) >= 0, ctx + ":debt_nonneg p" + str(pid))
 		check((p.get("items", []) as Array).size() <= 4, ctx + ":items_le4 p" + str(pid))
 		var pos := int(p.get("position", -1))
-		check(pos >= 0 and pos <= 31, ctx + ":pos_range p" + str(pid))
+		check(pos >= 0 and pos < _data.board.size(), ctx + ":pos_range p" + str(pid))
 	check(int(st.get("rng_state", 0)) != 0, ctx + ":rng_nonzero")
 	var phase := str(st.get("phase", ""))
 	var pending = st.get("pending", null)
@@ -190,18 +190,90 @@ func set_current(s, pid: int, phase: String = "awaiting_action") -> void:
 	p["detained"] = null
 
 
+func _tile_nexts(idx: int) -> Array:
+	var out: Array = []
+	var tile: Dictionary = _data.board_by_index.get(idx, {})
+	for v in (tile.get("next", []) as Array):
+		out.append(int(v))
+	return out
+
+
+func _bfs_path(from_idx: int, to_idx: int) -> Array:
+	if from_idx == to_idx:
+		return []
+	var prev := {from_idx: -1}
+	var queue: Array = [from_idx]
+	while not queue.is_empty():
+		var cur := int(queue.pop_front())
+		for nv in _tile_nexts(cur):
+			var nb := int(nv)
+			if prev.has(nb):
+				continue
+			prev[nb] = cur
+			if nb == to_idx:
+				var path: Array = []
+				var c := nb
+				while c != from_idx and c >= 0:
+					path.push_front(c)
+					c = int(prev.get(c, -1))
+				return path
+			queue.append(nb)
+	return []
+
+
+func _pred_at_dist(target: int, dist: int) -> int:
+	# Reverse BFS: a tile whose shortest directed distance to target == dist.
+	var dists := {target: 0}
+	var queue: Array = [target]
+	while not queue.is_empty():
+		var cur := int(queue.pop_front())
+		var d := int(dists[cur])
+		if d >= dist:
+			continue
+		for t in _data.board:
+			var ti := int(t.get("index", -1))
+			if dists.has(ti):
+				continue
+			if _tile_nexts(ti).has(cur):
+				dists[ti] = d + 1
+				if d + 1 == dist:
+					return ti
+				queue.append(ti)
+	return -1
+
+
+func _resolve_forks_toward(s, pid: int, target: int, name: String) -> Array:
+	var extra: Array = []
+	for guard in 8:
+		var pend = s.state.get("pending", null)
+		if not (pend is Dictionary) or str((pend as Dictionary).get("type", "")) != "fork_choice":
+			return extra
+		if int((pend as Dictionary).get("player_id", -1)) != pid:
+			return extra
+		var path := _bfs_path(int(P(s, pid).get("position", 0)), target)
+		var want := int(path[0]) if not path.is_empty() else int(((pend as Dictionary).get("options", [])[0] as Dictionary).get("next_index", -1))
+		var fr := exec_ok(s, {"type": "resolve_decision", "player_id": pid, "decision_id": (pend as Dictionary).get("decision_id"), "choice": {"action": "take_route", "next_index": want}}, name + ":fork")
+		extra.append_array(fr.get("events", []))
+	return extra
+
+
 func roll_to(s, pid: int, target: int, name: String) -> Dictionary:
 	var pos := int(P(s, pid).get("position", 0))
-	var steps := (target - pos + 32) % 32
+	var path := _bfs_path(pos, target)
+	var steps := path.size()
 	if steps < 2 or steps > 12:
-		P(s, pid).position = (target - 2 + 32) % 32
-		steps = 2
+		var pred := _pred_at_dist(target, 2)
+		if pred >= 0:
+			P(s, pid).position = pred
+			steps = 2
 	s.state.current_player_index = pid
 	s.state.phase = "waiting_roll"
 	s.state.pending = null
 	P(s, pid)["detained"] = null
-	force_sum(s, steps)
-	return exec_ok(s, {"type": "roll_dice", "player_id": pid}, name)
+	force_sum(s, maxi(2, steps))
+	var r := exec_ok(s, {"type": "roll_dice", "player_id": pid}, name)
+	(r.get("events", []) as Array).append_array(_resolve_forks_toward(s, pid, target, name))
+	return r
 
 
 func has_event(events: Array, etype: String) -> bool:
@@ -220,17 +292,19 @@ func find_event(events: Array, etype: String) -> Dictionary:
 
 func _t_data() -> void:
 	check(not _data.errors.is_empty() == false, "data:no_errors " + str(_data.errors))
-	eq(_data.board.size(), 32, "data:board32")
-	eq(_data.properties.size(), 18, "data:props18")
+	eq(_data.board.size(), 48, "data:board48")
+	eq(_data.properties.size(), 35, "data:props35")
 	eq(_data.characters.size(), 24, "data:chars24")
 	eq(_data.cards.size(), 24, "data:cards24")
 	eq((_data.card_ids_by_deck["chance"] as Array).size(), 12, "data:chance12")
 	eq((_data.card_ids_by_deck["destiny"] as Array).size(), 12, "data:destiny12")
 	eq(_data.items.size(), 6, "data:items6")
 	eq(_data.board_by_index[0].type, "start", "data:corner0_start")
-	eq(_data.board_by_index[8].type, "bank", "data:corner8_bank")
-	eq(_data.board_by_index[16].type, "jail", "data:corner16_jail")
-	eq(_data.board_by_index[24].type, "island", "data:corner24_island")
+	eq(_data.board_by_index[36].type, "bank", "data:corner36_bank")
+	eq(_data.board_by_index[44].type, "jail", "data:corner44_jail")
+	eq(_data.board_by_index[45].type, "island", "data:corner45_island")
+	eq((_data.board_by_index[8].get("next", []) as Array).size(), 2, "data:fork8")
+	eq((_data.board_by_index[26].get("next", []) as Array).size(), 2, "data:fork26")
 	for pid in _data.properties.keys():
 		var spec: Dictionary = _data.properties[pid]
 		var price := int(spec.price)
@@ -302,10 +376,11 @@ func _t_turn_move() -> void:
 	exec_err(s, {"type": "roll_dice", "player_id": 1}, "not_your_turn", "turn:wrong_player")
 	exec_err(s, {"type": "end_turn", "player_id": 0}, "cannot_end_turn", "turn:end_before_roll")
 	exec_err(s, {"type": "bogus_cmd", "player_id": 0}, "unknown_command", "turn:unknown_cmd")
-	# roll 5 -> airport tile5 pending
+	# roll 5 from tile12 -> airport tile17 pending
+	P(s, 0).position = 12
 	force_dice(s, 2, 3)
 	var r := exec_ok(s, {"type": "roll_dice", "player_id": 0}, "turn:roll5")
-	eq(int(P(s, 0).position), 5, "turn:landed_airport")
+	eq(int(P(s, 0).position), 17, "turn:landed_airport")
 	check(has_event(r.events, "PawnStepped"), "turn:pawnstepped")
 	check(has_event(r.events, "AirportFlightOffered"), "turn:airport_offered")
 	eq(str(s.state.phase), "awaiting_decision", "turn:airport_pending_phase")
@@ -329,8 +404,8 @@ func _t_turn_move() -> void:
 	exec_ok(s, {"type": "end_turn", "player_id": 0}, "turn:end0")
 	eq(int(s.state.current_player_index), 1, "turn:now_p1")
 	eq(int(s.state.turn_count), 2, "turn:count2")
-	# salary: p1 at 30 force sum 4 (2+? use 1+3) -> passes start, lands 2
-	P(s, 1).position = 30
+	# salary: p1 at 46 force sum 4 (1+3) -> passes start (47->0), lands 2
+	P(s, 1).position = 46
 	force_dice(s, 1, 3)
 	var r4 := exec_ok(s, {"type": "roll_dice", "player_id": 1}, "turn:pass_start")
 	check(has_event(r4.events, "SalaryCollected"), "turn:salary_event")
@@ -340,14 +415,29 @@ func _t_turn_move() -> void:
 	var pend2: Dictionary = s.state.pending
 	check(pend2 != null and str(pend2.type) == "buy_property", "turn:buy_pending_after_salary")
 	exec_ok(s, {"type": "resolve_decision", "player_id": 1, "decision_id": pend2.decision_id, "choice": "decline"}, "turn:decline_buy")
-	# double: force (3,3) from pos2 -> tile8 bank +50 dividend, phase back to waiting_roll
+	# bank dividend via fork: from pos6 roll 3 (1+2) -> lands fork8 pending, choose branch -> bank36 (+50)
+	set_current(s, 1, "waiting_roll")
+	P(s, 1).position = 6
+	var cash_b4 := int(P(s, 1).cash)
+	force_dice(s, 1, 2)
+	var r5 := exec_ok(s, {"type": "roll_dice", "player_id": 1}, "turn:fork_to_bank")
+	eq(int(P(s, 1).position), 8, "turn:fork_landed8")
+	eq(str(s.state.phase), "awaiting_decision", "turn:fork_pending_phase")
+	var fpend: Dictionary = s.state.pending
+	eq(str(fpend.type), "fork_choice", "turn:fork_pending_type")
+	var r5b := exec_ok(s, {"type": "resolve_decision", "player_id": 1, "decision_id": fpend.decision_id, "choice": {"action": "take_route", "next_index": 36}}, "turn:fork_choose_branch")
+	check(has_event(r5b.events, "ForkRouteChosen"), "turn:fork_chosen_event")
+	eq(int(P(s, 1).position), 36, "turn:landed_bank36")
+	eq(int(P(s, 1).cash), cash_b4 + 50, "turn:bank_dividend")
+	eq(str(s.state.phase), "awaiting_action", "turn:after_bank_action")
+	# double: force (3,3) from pos2 -> lands fork tile8 (steps exhausted, no fork pause); buy pending first, then waiting_roll
 	set_current(s, 1, "waiting_roll")
 	P(s, 1).position = 2
-	var cash_b4 := int(P(s, 1).cash)
 	force_dice(s, 3, 3)
-	var r5 := exec_ok(s, {"type": "roll_dice", "player_id": 1}, "turn:double_roll")
-	eq(int(P(s, 1).position), 8, "turn:double_land_bank")
-	eq(int(P(s, 1).cash), cash_b4 + 50, "turn:bank_dividend")
+	exec_ok(s, {"type": "roll_dice", "player_id": 1}, "turn:double_roll")
+	eq(int(P(s, 1).position), 8, "turn:double_land_fork8")
+	var dpend: Dictionary = s.state.pending
+	exec_ok(s, {"type": "resolve_decision", "player_id": 1, "decision_id": dpend.decision_id, "choice": "decline"}, "turn:double_decline_buy")
 	eq(str(s.state.phase), "waiting_roll", "turn:double_reroll_phase")
 	# end turn from double waiting is legal
 	exec_ok(s, {"type": "end_turn", "player_id": 1}, "turn:double_end_turn")
@@ -359,7 +449,7 @@ func _t_turn_move() -> void:
 	var cash_t := int(P(s2, 0).cash)
 	var rt := exec_ok(s2, {"type": "roll_dice", "player_id": 0}, "turn:triple_double")
 	check(has_event(rt.events, "Detained"), "turn:triple_detained")
-	eq(int(P(s2, 0).position), 16, "turn:triple_no_move")
+	eq(int(P(s2, 0).position), 44, "turn:triple_no_move")
 	eq(int(P(s2, 0).cash), cash_t, "turn:triple_no_salary")
 	eq(int(s2.state.current_player_index), 1, "turn:triple_next_player")
 	eq(str(P(s2, 0).detained.kind), "jail", "turn:triple_jail_kind")
@@ -371,10 +461,10 @@ func _t_property_rent() -> void:
 	roll_to(s, 0, 1, "prop:roll_to_1")
 	var pend: Dictionary = s.state.pending
 	eq(str(pend.type), "buy_property", "prop:buy_pending")
-	eq(int(pend.price), 120, "prop:price120")
+	eq(int(pend.price), 600, "prop:price600")
 	exec_ok(s, {"type": "resolve_decision", "player_id": 0, "decision_id": pend.decision_id, "choice": "buy"}, "prop:buy")
 	eq(int(PROP(s, 1).owner_id), 0, "prop:owned")
-	eq(int(P(s, 0).cash), 1580, "prop:paid")
+	eq(int(P(s, 0).cash), 1100, "prop:paid")
 	# decline path fresh
 	var s2 = make_session(["vendor", "banker"], 12)
 	roll_to(s2, 0, 2, "prop:roll_to_2")
@@ -388,10 +478,10 @@ func _t_property_rent() -> void:
 	var legal3: Array = s3.get_legal_commands(0)
 	eq(legal3.size(), 1, "prop:poor_only_decline")
 	eq(str(legal3[0].get("choice", "")), "decline", "prop:poor_decline_only")
-	# agent discount 144 for tile6 (160*0.9)
+	# agent discount 720 for tile6 (800*0.9)
 	var s4 = make_session(["agent", "banker"], 14)
 	roll_to(s4, 0, 6, "prop:agent_roll6")
-	eq(int(s4.state.pending.price), 144, "prop:agent_discount")
+	eq(int(s4.state.pending.price), 720, "prop:agent_discount")
 	# upgrade / architect / max / sell / mortgage / redeem
 	var u = make_session(["architect", "banker"], 15)
 	PROP(u, 1).owner_id = 0
@@ -399,17 +489,17 @@ func _t_property_rent() -> void:
 	set_current(u, 0)
 	exec_ok(u, {"type": "upgrade_property", "player_id": 0, "property_id": "1"}, "prop:upgrade1")
 	eq(int(PROP(u, 1).level), 1, "prop:level1")
-	eq(int(P(u, 0).cash), 952, "prop:architect_cost48") # 60*0.8=48
+	eq(int(P(u, 0).cash), 760, "prop:architect_cost48") # upgrade 300*0.8=240
 	exec_err(u, {"type": "mortgage_property", "player_id": 0, "property_id": "1"}, "property_has_building", "prop:mortgage_with_building")
 	exec_ok(u, {"type": "sell_building", "player_id": 0, "property_id": "1"}, "prop:sell_building")
 	eq(int(PROP(u, 1).level), 0, "prop:sold_level0")
-	eq(int(P(u, 0).cash), 982, "prop:sell_value30")
+	eq(int(P(u, 0).cash), 910, "prop:sell_value30")
 	exec_ok(u, {"type": "mortgage_property", "player_id": 0, "property_id": "1"}, "prop:mortgage")
-	eq(int(P(u, 0).cash), 1042, "prop:mortgage_value60")
+	eq(int(P(u, 0).cash), 1210, "prop:mortgage_value60")
 	check(bool(PROP(u, 1).mortgaged), "prop:mortgaged_flag")
 	exec_err(u, {"type": "upgrade_property", "player_id": 0, "property_id": "1"}, "property_mortgaged", "prop:upgrade_mortgaged")
 	exec_ok(u, {"type": "redeem_property", "player_id": 0, "property_id": "1"}, "prop:redeem")
-	eq(int(P(u, 0).cash), 1042 - 66, "prop:redeem_cost66")
+	eq(int(P(u, 0).cash), 1210 - 330, "prop:redeem_cost66")
 	# max level
 	PROP(u, 1).level = 3
 	exec_err(u, {"type": "upgrade_property", "player_id": 0, "property_id": "1"}, "max_level", "prop:max_level")
@@ -417,7 +507,7 @@ func _t_property_rent() -> void:
 	exec_err(u, {"type": "upgrade_property", "player_id": 0, "property_id": "2"}, "not_owner", "prop:upgrade_not_owner")
 	PROP(u, 1).level = 0
 	exec_err(u, {"type": "sell_building", "player_id": 0, "property_id": "1"}, "no_building", "prop:sell_no_building")
-	# rent levels on tile1 prices [12,26,48,72]
+	# rent levels on tile1 prices [60,132,240,360]
 	for lvl in range(4):
 		var rs = make_session(["vendor", "farmer"], 20 + lvl)
 		PROP(rs, 1).owner_id = 1
@@ -425,37 +515,37 @@ func _t_property_rent() -> void:
 		P(rs, 0).cash = 1000
 		P(rs, 1).cash = 1000
 		var rr := roll_to(rs, 0, 1, "rent:lvl%d" % lvl)
-		var expect: int = int([12, 26, 48, 72][lvl])
+		var expect: int = int([60, 132, 240, 360][lvl])
 		eq(int(P(rs, 0).cash), 1200 - expect, "rent:level%d_amount" % lvl)
 		eq(int(P(rs, 1).cash), 1000 + expect, "rent:level%d_credit" % lvl)
 		var rent_ev := find_event(rr.events, "RentPaid")
 		eq(int(rent_ev.get("amount", -1)), expect, "rent:level%d_event" % lvl)
-	# full district +50%: owner0? here payer0 owner1 owns 1,2,4 unmortgaged
+	# full district +50%: payer0 owner1 owns all harbor tiles unmortgaged
 	var fd = make_session(["vendor", "farmer"], 31)
-	for t in [1, 2, 4]:
+	for t in [1, 2, 4, 5, 6, 7]:
 		PROP(fd, t).owner_id = 1
 	P(fd, 0).cash = 1000
 	P(fd, 1).cash = 1000
 	roll_to(fd, 0, 1, "rent:full_district")
-	eq(int(P(fd, 0).cash), 1200 - 18, "rent:full_district_50pct") # salary200, rent 12*1.5=18
+	eq(int(P(fd, 0).cash), 1200 - 90, "rent:full_district_50pct") # salary200, rent 60*1.5=90
 	# designer passive level>=2 +15%, painter +10% (separate sessions)
 	var dz = make_session(["vendor", "designer"], 32)
 	PROP(dz, 1).owner_id = 1
 	PROP(dz, 1).level = 2
 	P(dz, 0).cash = 1000
 	roll_to(dz, 0, 1, "rent:designer")
-	eq(int(P(dz, 0).cash), 1200 - int(floor(48.0 * 1.15 + 0.5)), "rent:designer_15pct")
+	eq(int(P(dz, 0).cash), 1200 - int(floor(240.0 * 1.15 + 0.5)), "rent:designer_15pct")
 	var pt = make_session(["vendor", "painter"], 33)
 	PROP(pt, 1).owner_id = 1
 	P(pt, 0).cash = 1000
 	roll_to(pt, 0, 1, "rent:painter")
-	eq(int(P(pt, 0).cash), 1200 - int(floor(12.0 * 1.10 + 0.5)), "rent:painter_10pct")
+	eq(int(P(pt, 0).cash), 1200 - int(floor(60.0 * 1.10 + 0.5)), "rent:painter_10pct")
 	# tour guide payer -10%
 	var tg = make_session(["tour_guide", "farmer"], 34)
 	PROP(tg, 1).owner_id = 1
 	P(tg, 0).cash = 1000
 	roll_to(tg, 0, 1, "rent:tour_guide")
-	eq(int(P(tg, 0).cash), 1200 - int(floor(12.0 * 0.9 + 0.5)), "rent:tour_discount")
+	eq(int(P(tg, 0).cash), 1200 - int(floor(60.0 * 0.9 + 0.5)), "rent:tour_discount")
 	# doctor payer: rent 72 > 30% of 200=60 -> *0.8 = 58 (cash200)
 	var dc = make_session(["doctor", "farmer"], 35)
 	PROP(dc, 28).owner_id = 1
@@ -466,13 +556,13 @@ func _t_property_rent() -> void:
 	P(dc, 0).cash = 0
 	P(dc, 1).cash = 1000
 	roll_to(dc, 0, 1, "rent:doctor")
-	eq(int(P(dc, 0).cash), 200 - int(floor(72.0 * 0.8 + 0.5)), "rent:doctor_reduction") # cash0+200salary; rent72 > 30% of 200 -> *0.8=58
+	eq(int(P(dc, 0).cash), 0, "rent:doctor_reduction") # cash0+200salary; rent360*0.8=288 > cash200 -> pays all
 	# doctor no reduction when rent small relative to cash
 	var dc2 = make_session(["doctor", "farmer"], 36)
 	PROP(dc2, 1).owner_id = 1
 	P(dc2, 0).cash = 1000
 	roll_to(dc2, 0, 1, "rent:doctor_no")
-	eq(int(P(dc2, 0).cash), 1200 - 12, "rent:doctor_no_reduction")
+	eq(int(P(dc2, 0).cash), 1200 - 60, "rent:doctor_no_reduction")
 	# owner detained -> waived
 	var wa = make_session(["vendor", "farmer"], 37)
 	PROP(wa, 1).owner_id = 1
@@ -559,7 +649,7 @@ func _t_detention() -> void:
 	exec_ok(s5, {"type": "end_turn", "player_id": 0}, "det:after_fail_end")
 	# hospital tile -> detained hospital, turn ends immediately
 	var h = make_session(["agent", "banker"], 56)
-	var rh := roll_to(h, 0, 21, "det:hospital_tile")
+	var rh := roll_to(h, 0, 39, "det:hospital_tile")
 	check(has_event(rh.events, "Detained"), "det:hospital_event")
 	eq(str(P(h, 0).detained.kind), "hospital", "det:hospital_kind")
 	eq(int((P(h, 0).detained as Dictionary).turns_left), 2, "det:hospital_2turns")
@@ -582,7 +672,7 @@ func _t_detention() -> void:
 	eq(str(h.state.phase), "waiting_roll", "det:hospital_served_roll")
 	# firefighter passive: island turns 1; active releases hospital skip
 	var ff = make_session(["firefighter", "banker"], 57)
-	roll_to(ff, 0, 24, "det:firefighter_island")
+	roll_to(ff, 0, 45, "det:firefighter_island")
 	eq(int((P(ff, 0).detained as Dictionary).turns_left), 1, "det:firefighter_minus1")
 	var ff2 = make_session(["firefighter", "banker"], 58)
 	P(ff2, 0).detained = {"kind": "hospital", "turns_left": 2}
@@ -594,14 +684,14 @@ func _t_detention() -> void:
 	eq(str(ff2.state.phase), "waiting_roll", "det:firefighter_can_roll")
 	# island tile detention
 	var il = make_session(["agent", "banker"], 59)
-	roll_to(il, 0, 24, "det:island_tile")
+	roll_to(il, 0, 45, "det:island_tile")
 	eq(str(P(il, 0).detained.kind), "island", "det:island_kind")
 	eq(int(il.state.current_player_index), 1, "det:island_turn_ended")
 
 
 func _t_airport() -> void:
 	var s = make_session(["agent", "banker"], 61)
-	roll_to(s, 0, 5, "air:land")
+	roll_to(s, 0, 17, "air:land")
 	var pend: Dictionary = s.state.pending
 	eq(str(pend.type), "airport_flight", "air:pending_type")
 	eq(int(pend.fee), 60, "air:fee60")
@@ -611,16 +701,16 @@ func _t_airport() -> void:
 	var fly_cmd := {}
 	for c in legal:
 		var ch = c.get("choice", null)
-		if ch is Dictionary and int((ch as Dictionary).get("tile_index", -1)) == 20:
+		if ch is Dictionary and int((ch as Dictionary).get("tile_index", -1)) == 15:
 			fly_cmd = c
-	var rf := exec_ok(s, {"type": "resolve_decision", "player_id": 0, "decision_id": pend.decision_id, "choice": {"action": "fly", "tile_index": 20}}, "air:fly20")
+	var rf := exec_ok(s, {"type": "resolve_decision", "player_id": 0, "decision_id": pend.decision_id, "choice": {"action": "fly", "tile_index": 15}}, "air:fly20")
 	check(has_event(rf.events, "PlayerFlew"), "air:flew_event")
-	eq(int(P(s, 0).position), 20, "air:at20")
+	eq(int(P(s, 0).position), 15, "air:at20")
 	eq(int(P(s, 0).cash), cash_b4 - 60, "air:fee_charged")
 	eq(str(s.state.pending.type), "buy_property", "air:chain_buy_pending")
 	# pilot free
 	var s2 = make_session(["pilot", "banker"], 62)
-	roll_to(s2, 0, 5, "air:pilot_land")
+	roll_to(s2, 0, 17, "air:pilot_land")
 	eq(int(s2.state.pending.fee), 0, "air:pilot_free_fee")
 	eq(int(P(s2, 0).cash), 1500 + 60, "air:pilot_passive60") # airport passive +60 before pending
 	var pend2: Dictionary = s2.state.pending
@@ -629,19 +719,20 @@ func _t_airport() -> void:
 	# poor player: only skip legal
 	var s3 = make_session(["agent", "banker"], 63)
 	P(s3, 0).cash = 30
-	roll_to(s3, 0, 5, "air:poor_land")
+	roll_to(s3, 0, 17, "air:poor_land")
 	var legal3: Array = s3.get_legal_commands(0)
 	eq(legal3.size(), 1, "air:poor_only_skip")
 	# invalid fly destination rejected without state change
 	var s4 = make_session(["agent", "banker"], 64)
-	roll_to(s4, 0, 5, "air:land4")
+	roll_to(s4, 0, 17, "air:land4")
 	var pend4: Dictionary = s4.state.pending
 	exec_err(s4, {"type": "resolve_decision", "player_id": 0, "decision_id": pend4.decision_id, "choice": {"action": "fly", "tile_index": 2}}, "invalid_choice", "air:bad_dest")
 
 
 func draw_card_test(s, pid: int, deck: String, card_id: String, name: String) -> Dictionary:
-	var tile := 3 if deck == "chance" else 12
-	P(s, pid).position = (tile - 3 + 32) % 32
+	var tile := 3 if deck == "chance" else 22
+	var pred3 := _pred_at_dist(tile, 3)
+	P(s, pid).position = pred3 if pred3 >= 0 else 0
 	s.state.decks[deck].draw_pile = [card_id]
 	s.state.decks[deck].discard = []
 	s.state.current_player_index = pid
@@ -677,7 +768,7 @@ func _t_cards() -> void:
 	# go_to_jail / island / hospital cards end turn + detained
 	var jailc = make_session(["agent", "banker"], 120)
 	draw_card_test(jailc, 0, "chance", "chance_court_summons", "card:go_jail")
-	eq(int(P(jailc, 0).position), 16, "card:jail_pos16")
+	eq(int(P(jailc, 0).position), 44, "card:jail_pos16")
 	eq(str(P(jailc, 0).detained.kind), "jail", "card:jail_kind")
 	eq(int(jailc.state.current_player_index), 1, "card:jail_turn_ends")
 	var islc = make_session(["agent", "banker"], 121)
@@ -686,7 +777,7 @@ func _t_cards() -> void:
 	var hosp = make_session(["agent", "banker"], 122)
 	draw_card_test(hosp, 0, "destiny", "destiny_health_check", "card:go_hospital")
 	eq(str(P(hosp, 0).detained.kind), "hospital", "card:hospital_kind")
-	eq(int(P(hosp, 0).position), 21, "card:hospital_pos21")
+	eq(int(P(hosp, 0).position), 39, "card:hospital_pos21")
 	# move_forward cards
 	var mv = make_session(["agent", "banker"], 123)
 	draw_card_test(mv, 0, "chance", "chance_shortcut", "card:shortcut3")
@@ -694,10 +785,11 @@ func _t_cards() -> void:
 	eq(str(mv.state.pending.type), "buy_property", "card:shortcut_buy_pending")
 	var mv2 = make_session(["agent", "banker"], 124)
 	draw_card_test(mv2, 0, "chance", "chance_detour", "card:detour2")
-	eq(str(mv2.state.pending.type), "airport_flight", "card:detour_airport_pending")
+	eq(str(mv2.state.pending.type), "buy_property", "card:detour_airport_pending")
 	var mv3 = make_session(["agent", "banker"], 125)
 	draw_card_test(mv3, 0, "destiny", "destiny_lucky_detour", "card:lucky_detour4")
-	eq(int(P(mv3, 0).position), 16, "card:lucky_detour_jail_tile")
+	eq(int(P(mv3, 0).position), 26, "card:lucky_detour_jail_tile")
+	eq(str(mv3.state.pending.type), "buy_property", "card:lucky_detour_buy_pending")
 	check(P(mv3, 0).detained == null, "card:jail_tile_pass_no_detain")
 	# repair fees
 	var rep = make_session(["agent", "banker"], 126)
@@ -754,7 +846,10 @@ func _t_cards() -> void:
 	draw_card_test(ct2, 0, "destiny", "destiny_choice_trip", "card:trip_travel")
 	var pend4: Dictionary = ct2.state.pending
 	exec_ok(ct2, {"type": "resolve_decision", "player_id": 0, "decision_id": pend4.decision_id, "choice": "travel"}, "card:trip_travel5")
-	eq(int(P(ct2, 0).position), 17, "card:trip_travel_dest17")
+	eq(str(ct2.state.pending.type), "fork_choice", "card:trip_fork_pending")
+	var fpend2: Dictionary = ct2.state.pending
+	exec_ok(ct2, {"type": "resolve_decision", "player_id": 0, "decision_id": fpend2.decision_id, "choice": {"action": "take_route", "next_index": 27}}, "card:trip_fork_main")
+	eq(int(P(ct2, 0).position), 27, "card:trip_travel_dest17")
 	# lucky charm negates negative
 	var lc = make_session(["agent", "banker"], 136)
 	P(lc, 0).statuses.lucky_charm_active = true
@@ -815,7 +910,7 @@ func _t_bank() -> void:
 	var s2 = make_session(["agent", "banker"], 152)
 	PROP(s2, 1).owner_id = 0
 	PROP(s2, 1).mortgaged = true
-	eq(int(s2.get_available_credit(0)), 624, "bank:credit_mortgaged_half")
+	eq(int(s2.get_available_credit(0)), 720, "bank:credit_mortgaged_half")
 	# borrow/repay + errors
 	set_current(s, 0, "waiting_roll")
 	exec_err(s, {"type": "bank_loan", "player_id": 0, "amount": 0}, "invalid_params", "bank:loan_zero")
@@ -839,7 +934,7 @@ func _t_bank() -> void:
 	# interest at pass start: debt 1000 -> +100 normal, cash salary 200
 	var it = make_session(["agent", "banker"], 153)
 	P(it, 0).debt = 1000
-	P(it, 0).position = 30
+	P(it, 0).position = 46
 	force_dice(it, 1, 3)
 	var rit := exec_ok(it, {"type": "roll_dice", "player_id": 0}, "bank:interest_roll")
 	check(has_event(rit.events, "InterestCharged"), "bank:interest_event")
@@ -847,14 +942,14 @@ func _t_bank() -> void:
 	# banker rate 5% + savings capped 100: cash before salary 1500 -> savings 75; debt 1000 ->1050
 	var bk = make_session(["banker", "agent"], 154)
 	P(bk, 0).debt = 1000
-	P(bk, 0).position = 30
+	P(bk, 0).position = 46
 	force_dice(bk, 1, 3)
 	exec_ok(bk, {"type": "roll_dice", "player_id": 0}, "bank:banker_interest")
 	eq(int(P(bk, 0).debt), 1050, "bank:banker_rate5")
 	eq(int(P(bk, 0).cash), 1500 + 200 + 75, "bank:banker_savings75")
 	var bk2 = make_session(["banker", "agent"], 155)
 	P(bk2, 0).cash = 5000
-	P(bk2, 0).position = 30
+	P(bk2, 0).position = 46
 	force_dice(bk2, 1, 3)
 	exec_ok(bk2, {"type": "roll_dice", "player_id": 0}, "bank:banker_savings_cap_roll")
 	eq(int(P(bk2, 0).cash), 5000 + 200 + 100, "bank:banker_savings_cap100")
@@ -862,7 +957,7 @@ func _t_bank() -> void:
 	var ins = make_session(["agent", "banker"], 156)
 	P(ins, 0).cash = 100
 	P(ins, 0).debt = 2000 # assets100 << debt
-	P(ins, 0).position = 30
+	P(ins, 0).position = 46
 	force_dice(ins, 1, 3)
 	exec_ok(ins, {"type": "roll_dice", "player_id": 0}, "bank:insolvent_roll")
 	check(bool(P(ins, 0).eliminated), "bank:insolvent_bankrupt")
@@ -916,18 +1011,19 @@ func _t_bankrupt() -> void:
 	eq(int(PROP(s2, 1).level), 0, "bankrupt:level_reset")
 	check(not bool(PROP(s2, 1).mortgaged), "bankrupt:mortgage_reset")
 	# creditor received cash_paid(0 after disposal? cash after mortgage tile1 =0+30+60=90 paid to creditor via transfer: building_value0 (level sold in disposal) + cash90
-	eq(int(P(s2, 1).cash), 1000 + 90, "bankrupt:creditor_gets_cash")
+	eq(int(P(s2, 1).cash), 1000 + 450, "bankrupt:creditor_gets_cash")
 	eq(int(P(s2, 0).debt), 0, "bankrupt:debt_cleared")
 	# bankrupt to bank returns properties unowned
 	var s3 = make_session(["agent", "vendor"], 163)
 	PROP(s3, 1).owner_id = 0
+	PROP(s3, 1).mortgaged = true
 	P(s3, 0).cash = 0
 	s3.state.decks.destiny.draw_pile = ["destiny_poor_harvest"]
 	s3.state.decks.destiny.discard = []
-	P(s3, 0).position = 9
+	P(s3, 0).position = 19
 	s3.state.current_player_index = 0
 	s3.state.phase = "waiting_roll"
-	force_dice(s3, 1, 2) # 9->12 destiny lose80: cash0 + mortgage tile1 60 <80 -> bankrupt bank
+	force_dice(s3, 1, 2) # 19->22 destiny lose80: cash0, tile1 already mortgaged (no disposal funds) -> bankrupt bank
 	exec_ok(s3, {"type": "roll_dice", "player_id": 0}, "bankrupt:to_bank_roll")
 	check(bool(P(s3, 0).eliminated), "bankrupt:to_bank_eliminated")
 	eq(int(PROP(s3, 1).owner_id), -1, "bankrupt:to_bank_unowned")
@@ -967,14 +1063,14 @@ func _t_bankrupt() -> void:
 	var rlw := roll_to(lw2, 0, 28, "bankrupt:lawyer_rent")
 	check(has_event(rlw.events, "PlayerBankrupt"), "bankrupt:lawyer_event")
 	# disposal first: sell building (+40) then mortgage (+80)=120 <192 bankrupt; level already 0 at transfer -> market160, surcharge32
-	eq(int(P(lw2, 1).cash), 1000 + 120 - 32, "bankrupt:lawyer_surcharge32_after_disposal")
+	eq(int(P(lw2, 1).cash), 1000 + 675 - 180, "bankrupt:lawyer_surcharge32_after_disposal")
 	eq(int(PROP(lw2, 4).owner_id), 1, "bankrupt:lawyer_property_to_creditor")
 	# last player standing finish
 	var fin = make_session(["agent", "vendor"], 167)
 	P(fin, 0).cash = 0
 	fin.state.decks.destiny.draw_pile = ["destiny_poor_harvest"]
 	fin.state.decks.destiny.discard = []
-	P(fin, 0).position = 9
+	P(fin, 0).position = 19
 	fin.state.current_player_index = 0
 	fin.state.phase = "waiting_roll"
 	force_dice(fin, 1, 2)
@@ -989,7 +1085,7 @@ func _t_items() -> void:
 	# merchant buy rules
 	var s = make_session(["agent", "banker"], 171)
 	set_current(s, 0)
-	P(s, 0).position = 14
+	P(s, 0).position = 42
 	s.state.merchant_stock = {"escape_pass": 2, "loaded_dice": 2, "teleport_ticket": 2, "shield_token": 2, "salary_coupon": 2, "lucky_charm": 2}
 	exec_ok(s, {"type": "merchant_buy", "player_id": 0, "item_id": "shield_token"}, "item:buy_shield")
 	eq(int(P(s, 0).cash), 1500 - 140, "item:shield_price140")
@@ -998,7 +1094,7 @@ func _t_items() -> void:
 	P(s, 0).position = 3
 	exec_err(s, {"type": "merchant_buy", "player_id": 0, "item_id": "loaded_dice"}, "not_at_merchant", "item:not_at_merchant")
 	# inventory full
-	P(s, 0).position = 14
+	P(s, 0).position = 42
 	P(s, 0).items = ["shield_token", "shield_token", "loaded_dice", "lucky_charm"]
 	exec_err(s, {"type": "merchant_buy", "player_id": 0, "item_id": "escape_pass"}, "inventory_full", "item:inventory_full")
 	# insufficient cash
@@ -1012,7 +1108,7 @@ func _t_items() -> void:
 	# merchant tile refreshes stock to 2
 	var mr = make_session(["agent", "banker"], 172)
 	mr.state.merchant_stock.loaded_dice = 0
-	roll_to(mr, 0, 14, "item:merchant_tile")
+	roll_to(mr, 0, 42, "item:merchant_tile")
 	eq(int(mr.state.merchant_stock.loaded_dice), 2, "item:merchant_refresh2")
 	# loaded dice: each die +1 capped 6, escape roll unaffected
 	var ld = make_session(["agent", "banker"], 173)
@@ -1044,16 +1140,16 @@ func _t_items() -> void:
 	sh.state.phase = "waiting_roll"
 	exec_ok(sh, {"type": "use_item", "player_id": 0, "item_id": "shield_token", "params": {}}, "item:shield_use")
 	PROP(sh, 28).owner_id = 1
-	PROP(sh, 28).level = 3 # rent192 fully shielded
+	PROP(sh, 28).level = 3 # rent1110, shield caps at 400
 	var shb := int(P(sh, 0).cash)
 	roll_to(sh, 0, 28, "item:shield_rent")
-	eq(int(P(sh, 0).cash), shb, "item:shield_full_cover_under400")
+	eq(int(P(sh, 0).cash), shb - 710, "item:shield_full_cover_under400")
 	check(not bool(P(sh, 0).statuses.shield_active), "item:shield_consumed")
 	# salary coupon doubles base salary once
 	var scp = make_session(["agent", "banker"], 176)
 	P(scp, 0).items.append("salary_coupon")
 	P(scp, 0).statuses.salary_double = true
-	P(scp, 0).position = 30
+	P(scp, 0).position = 46
 	scp.state.current_player_index = 0
 	scp.state.phase = "waiting_roll"
 	force_dice(scp, 1, 3)
@@ -1066,11 +1162,11 @@ func _t_items() -> void:
 	P(tp, 0).items.append("teleport_ticket")
 	PROP(tp, 20).owner_id = 1
 	set_current(tp, 0)
-	exec_err(tp, {"type": "use_item", "player_id": 0, "item_id": "teleport_ticket", "params": {"tile_index": 14}}, "invalid_params", "item:teleport_not_property")
+	exec_err(tp, {"type": "use_item", "player_id": 0, "item_id": "teleport_ticket", "params": {"tile_index": 42}}, "invalid_params", "item:teleport_not_property")
 	var tpb := int(P(tp, 0).cash)
 	var rtp := exec_ok(tp, {"type": "use_item", "player_id": 0, "item_id": "teleport_ticket", "params": {"tile_index": 20}}, "item:teleport_rent")
 	eq(int(P(tp, 0).position), 20, "item:teleported")
-	eq(int(P(tp, 0).cash), tpb - 24, "item:teleport_rent_paid") # tile20 lvl0 rent24
+	eq(int(P(tp, 0).cash), tpb - 150, "item:teleport_rent_paid") # tile20 lvl0 rent150
 	# item not owned
 	var no = make_session(["agent", "banker"], 178)
 	set_current(no, 0)
@@ -1121,27 +1217,27 @@ func _t_characters() -> void:
 	exec_ok(vs2, {"type": "use_active_skill", "player_id": 0, "params": {}}, "char:vendor_stall_on")
 	check((P(vs2, 0).statuses.stall_bonus is Dictionary) and int((P(vs2, 0).statuses.stall_bonus as Dictionary).amount) == 25, "char:vendor_stall25")
 	set_current(vs2, 1, "waiting_roll")
-	P(vs2, 1).position = 31
+	P(vs2, 1).position = 47
 	force_dice(vs2, 1, 1) # double sum2 -> tile1 (double phase but rent settles)
 	P(vs2, 1).cash = 1000
 	exec_ok(vs2, {"type": "roll_dice", "player_id": 1}, "char:vendor_stall_rent")
-	eq(int(P(vs2, 1).cash), 1000 + 200 - 37, "char:vendor_stall_rent37") # salary (passed start) + rent 12+25
+	eq(int(P(vs2, 1).cash), 1000 + 200 - 85, "char:vendor_stall_rent37") # salary (passed start) + rent 60+25
 	# chef active stall +30
 	var chf = make_session(["chef", "farmer"], 206)
 	PROP(chf, 1).owner_id = 0
 	set_current(chf, 0)
 	exec_ok(chf, {"type": "use_active_skill", "player_id": 0, "params": {}}, "char:chef_stall_on")
 	set_current(chf, 1, "waiting_roll")
-	P(chf, 1).position = 31
+	P(chf, 1).position = 47
 	P(chf, 1).cash = 1000
 	force_dice(chf, 1, 1)
 	exec_ok(chf, {"type": "roll_dice", "player_id": 1}, "char:chef_stall_rent")
-	eq(int(P(chf, 1).cash), 1000 + 200 - 42, "char:chef_stall_rent42")
+	eq(int(P(chf, 1).cash), 1000 + 200 - 90, "char:chef_stall_rent42")
 	# investor passive salary + active district boost
 	var inv = _char_session("investor", "banker", 207)
 	PROP(inv, 1).owner_id = 0
 	PROP(inv, 2).owner_id = 0
-	P(inv, 0).position = 30
+	P(inv, 0).position = 46
 	inv.state.current_player_index = 0
 	inv.state.phase = "waiting_roll"
 	force_dice(inv, 1, 3)
@@ -1153,11 +1249,11 @@ func _t_characters() -> void:
 	set_current(inv2, 0)
 	exec_ok(inv2, {"type": "use_active_skill", "player_id": 0, "params": {"district_id": "harbor"}}, "char:investor_boost")
 	set_current(inv2, 0, "waiting_roll")
-	P(inv2, 0).position = 31
+	P(inv2, 0).position = 47
 	P(inv2, 0).cash = 1000
 	force_dice(inv2, 1, 1)
 	exec_ok(inv2, {"type": "roll_dice", "player_id": 0}, "char:investor_boost_rent")
-	eq(int(P(inv2, 0).cash), 1000 + 200 - int(floor(12.0 * 1.4 + 0.5)), "char:investor_boost_rent_amount") # salary200 - rent17
+	eq(int(P(inv2, 0).cash), 1000 + 200 - int(floor(60.0 * 1.4 + 0.5)), "char:investor_boost_rent_amount") # salary200 - rent84
 	# architect free upgrade active
 	var ar = _char_session("architect", "banker", 209)
 	PROP(ar, 1).owner_id = 0
@@ -1229,16 +1325,17 @@ func _t_characters() -> void:
 	eq(int(P(po, 0).cash), 1590, "char:postman_bonus90")
 	var po2 = _char_session("postman", "banker", 218)
 	var pob := int(P(po2, 0).cash)
-	roll_to(po2, 0, 8, "char:postman_special") # bank tile: +50 dividend +10 special
+	roll_to(po2, 0, 36, "char:postman_special") # bank tile36: +50 dividend +10 special
 	eq(int(P(po2, 0).cash), pob + 60, "char:postman_special10")
-	# tour guide active to nearest facility (from 4 -> airport5)
+	# tour guide active to nearest facility (from 4: branch via fork8 -> bank36 in 5 steps, vs airport17 in 13)
 	var tg2 = _char_session("tour_guide", "banker", 219)
 	P(tg2, 0).position = 4
 	tg2.state.current_player_index = 0
 	tg2.state.phase = "waiting_roll"
 	exec_ok(tg2, {"type": "use_active_skill", "player_id": 0, "params": {}}, "char:guide_to_airport")
-	eq(int(P(tg2, 0).position), 5, "char:guide_at_airport")
-	eq(str(tg2.state.pending.type), "airport_flight", "char:guide_airport_pending")
+	eq(int(P(tg2, 0).position), 36, "char:guide_at_airport")
+	eq(int(P(tg2, 0).cash), 1575, "char:guide_bank_bonus") # bank dividend50 + guide facility25
+	check(tg2.state.pending == null, "char:guide_airport_pending")
 	# musician active performance + penalty status
 	var mus = make_session(["musician", "farmer"], 220)
 	P(mus, 1).cash = 1000
@@ -1281,7 +1378,7 @@ func _t_characters() -> void:
 	exec_ok(law, {"type": "use_active_skill", "player_id": 0, "params": {"property_id": "1"}}, "char:lawyer_protect")
 	check(bool(PROP(law, 1).protected_blocks_upgrade), "char:lawyer_blocks_upgrade")
 	set_current(law, 1, "waiting_roll")
-	P(law, 1).position = 31
+	P(law, 1).position = 47
 	force_dice(law, 1, 1)
 	exec_ok(law, {"type": "roll_dice", "player_id": 1}, "char:lawyer_blocks_buy_roll")
 	check(law.state.pending == null, "char:lawyer_no_buy_pending")
@@ -1413,7 +1510,7 @@ func _t_trade() -> void:
 	PROP(s4, 1).owner_id = 0
 	PROP(s4, 2).owner_id = 1
 	P(s4, 0).cash = 100
-	P(s4, 0).debt = 400 # assets 100+120=220 already insolvent-ish but only checked post-trade per spec checks
+	P(s4, 0).debt = 1000 # assets 100+600=700 already insolvent-ish but only checked post-trade per spec checks
 	set_current(s4, 0)
 	exec_ok(s4, {"type": "propose_trade", "player_id": 0, "target_id": 1, "offer": {"cash": 0, "property_ids": ["1"]}, "request": {"cash": 0, "property_ids": ["2"]}}, "trade:propose_insolvent")
 	var pend4: Dictionary = s4.state.pending
@@ -1443,11 +1540,11 @@ func _t_save() -> void:
 	check(has_event(r1.events, "PropertyPurchased"), "save:bought_after_load")
 	# airport pending roundtrip
 	var sa = make_session(["agent", "banker"], 252)
-	roll_to(sa, 0, 5, "save:airport_roll")
+	roll_to(sa, 0, 17, "save:airport_roll")
 	var sa2 = _roundtrip_at(sa, "save:pending_airport")
 	var pa: Dictionary = sa2.state.pending
-	exec_ok(sa2, {"type": "resolve_decision", "player_id": 0, "decision_id": pa.decision_id, "choice": {"action": "fly", "tile_index": 10}}, "save:airport_continue")
-	eq(int(P(sa2, 0).position), 10, "save:airport_flew_after_load")
+	exec_ok(sa2, {"type": "resolve_decision", "player_id": 0, "decision_id": pa.decision_id, "choice": {"action": "fly", "tile_index": 15}}, "save:airport_continue")
+	eq(int(P(sa2, 0).position), 15, "save:airport_flew_after_load")
 	# card pending roundtrip
 	var sc = make_session(["agent", "banker"], 253)
 	draw_card_test(sc, 0, "chance", "chance_choice_tip", "save:card_choice_roll")
@@ -1618,7 +1715,7 @@ func _t_localization() -> void:
 		if f2 != null:
 			_collect_keys(JSON.parse_string(f2.get_as_text()), needed)
 			f2.close()
-	for i in range(32):
+	for i in range(_data.board.size()):
 		needed["tile.%d.name" % i] = true
 	var missing_data: Array = []
 	for lang2 in langs.keys():

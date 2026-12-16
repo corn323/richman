@@ -13,7 +13,7 @@
 - 角色：24 位可選，每位有 1 被動 + 1 主動技能；同局不可重複，AI 自動分配剩餘角色。
 - 起始現金：每位 **$1,500**。無起始地產。
 - 勝利：其他玩家皆破產（剩 1 人）即勝（`reason:\"last_player_standing\"`）；或完成第 60 回合上限時，存活玩家中**淨資產最高者**勝（`reason:\"round_limit\"`；同分依現金高→地產數多→player id 小）。
-- 棋盤：9×9 外圈、32 格、6 區、18 塊地產（每區 3 塊）。
+- 棋盤：48 格分岔閉環（主環 36 格 0–35 + 支線 A：分岔 8 → 36–41 → 匯入 17；支線 B：分岔 26 → 42–47 → 匯入 0），6 區、35 塊地產（每區 5–6 塊）、13 互動格。詳見第 2 節。
 - 淨資產 `net_worth = cash + 地產市值合計 - debt`。地產市值：未抵押 `price + upgrade_cost×level`；抵押中 `round_half_up(前一項 × 0.5)`。銀行家緊急貸款負債於計算淨資產時扣除未清 `amount_due`。
 
 ### 1.1 核心原則
@@ -26,52 +26,77 @@
 
 ---
 
-## 2. 棋盤
+## 2. 棋盤（48 格分岔閉環，2026-12-16 整合，資料來源 `board_dice_data.json`，經 `Tools/build_board48_data.py` 併入 `Data/board.json`）
 
-`idx 0` 起點 `(col 0,row 8)`，順時針：`8` 銀行 `(8,8)`、`16` 監獄 `(8,0)`、`24` 荒島 `(0,0)`、`31` `(0,7)`。世界座標見 `docs/ART_ASSET_SPEC.md`。
+拓撲（有向圖，無死路，每格可回到起點）：
 
-| idx | col,row | type | 名稱（規格用） | 區域 | 價格 |
+- 主環：0–35（35→0）。
+- 支線 A：分岔格 **8** → 36 銀行 → 37 雪梨港灣 → 38 奧克蘭海灣 → 39 醫院 → 40 檀香山海灘 → 41 墨爾本 → 匯入 17 國際機場。
+- 支線 B：分岔格 **26** → 42 神秘商人 → 43 墨西哥城老城 → 44 監獄 → 45 無人島 → 46 太平洋機場 → 47 機會 → 匯入 0 起點。
+- Graph 驗證：nodes=48、edges=50、forks=[8,26]、dead_ends=0（`GameData.validate()` 以 BFS 檢查可達性與可回起點）。
+- 每格有 `position:[x,y,z]`（Godot 座標，整圖 GLB 原點即地圖原點；y 為地形高程）與 `stand_offsets`（4 站位：±0.42）。棋子站位 = position + stand_offsets[player_slot]（+圓盤面高差），4 人同格不重疊。呈現載入 `Assets/board/board_blender_map.glb`（編號圓盤、招牌、烘焙建築/設施皆在圖內）。
+
+| idx | type | 名稱 | 區域 | 價格 | next |
 |---|---|---|---|---|---|
-| 0 | 0,8 | start | 起點 | — | — |
-| 1 | 1,8 | property | 港灣碼頭 | harbor | 120 |
-| 2 | 2,8 | property | 港灣市集 | harbor | 140 |
-| 3 | 3,8 | chance | 機會 | — | — |
-| 4 | 4,8 | property | 港灣燈塔 | harbor | 160 |
-| 5 | 5,8 | airport | 機場 | — | — |
-| 6 | 6,8 | property | 舊城茶館 | oldtown | 160 |
-| 7 | 7,8 | property | 舊城老街 | oldtown | 180 |
-| 8 | 8,8 | bank | 銀行（角落） | — | — |
-| 9 | 8,7 | property | 舊城鐘樓 | oldtown | 200 |
-| 10 | 8,6 | property | 科技軟體園 | tech | 200 |
-| 11 | 8,5 | property | 科技研發館 | tech | 220 |
-| 12 | 8,4 | destiny | 命運 | — | — |
-| 13 | 8,3 | property | 科技資料塔 | tech | 240 |
-| 14 | 8,2 | merchant | 神秘商人 | — | — |
-| 15 | 8,1 | property | 藝文劇場 | arts | 220 |
-| 16 | 8,0 | jail | 監獄（角落） | — | — |
-| 17 | 7,0 | property | 藝文畫廊 | arts | 240 |
-| 18 | 6,0 | property | 藝文廣場 | arts | 260 |
-| 19 | 5,0 | chance | 機會 | — | — |
-| 20 | 4,0 | property | 綠丘公園 | green | 240 |
-| 21 | 3,0 | hospital | 醫院 | — | — |
-| 22 | 2,0 | property | 綠丘社區 | green | 260 |
-| 23 | 1,0 | property | 綠丘莊園 | green | 280 |
-| 24 | 0,0 | island | 荒島（角落） | — | — |
-| 25 | 0,1 | property | 天際辦公樓 | skyline | 280 |
-| 26 | 0,2 | property | 天際酒店 | skyline | 300 |
-| 27 | 0,3 | tax | 稅務局 | — | — |
-| 28 | 0,4 | property | 天際觀景台 | skyline | 320 |
-| 29 | 0,5 | rest | 休息站 | — | — |
-| 30 | 0,6 | chance | 機會 | — | — |
-| 31 | 0,7 | destiny | 命運 | — | — |
+| 0 | start | 起點 | harbor | — | [1] |
+| 1 | property | 台北夜市 | harbor | $600 | [2] |
+| 2 | property | 曼谷市集 | harbor | $700 | [3] |
+| 3 | chance | 機會 | harbor | — | [4] |
+| 4 | property | 首爾弘大 | harbor | $900 | [5] |
+| 5 | property | 京都祇園 | harbor | $1000 | [6] |
+| 6 | property | 胡志明市 | harbor | $800 | [7] |
+| 7 | property | 吉隆坡 | harbor | $850 | [8] |
+| 8 | property | 新德里市集 | oldtown | $900 | [9,36] |
+| 9 | property | 杜拜老城 | oldtown | $1100 | [10] |
+| 10 | tax | 稅金 | oldtown | $500 | [11] |
+| 11 | property | 伊斯坦堡大巴扎 | oldtown | $1200 | [12] |
+| 12 | property | 孟買 | oldtown | $1000 | [13] |
+| 13 | property | 開羅尼羅河畔 | oldtown | $1100 | [14] |
+| 14 | property | 奈洛比市集 | oldtown | $950 | [15] |
+| 15 | property | 雅典衛城區 | arts | $1300 | [16] |
+| 16 | property | 羅馬競技場區 | arts | $1500 | [17] |
+| 17 | airport | 國際機場 | arts | — | [18] |
+| 18 | property | 巴黎左岸 | arts | $1600 | [19] |
+| 19 | property | 倫敦蘇活區 | arts | $1700 | [20] |
+| 20 | property | 馬德里 | arts | $1500 | [21] |
+| 21 | property | 柏林 | arts | $1550 | [22] |
+| 22 | destiny | 命運 | arts | — | [23] |
+| 23 | property | 維也納 | skyline | $1600 | [24] |
+| 24 | property | 阿姆斯特丹 | skyline | $1650 | [25] |
+| 25 | property | 斯德哥爾摩 | skyline | $1700 | [26] |
+| 26 | property | 紐約布魯克林 | skyline | $1800 | [27,42] |
+| 27 | property | 芝加哥 | skyline | $1750 | [28] |
+| 28 | property | 舊金山 | skyline | $1850 | [29] |
+| 29 | property | 溫哥華 | tech | $1700 | [30] |
+| 30 | rest | 休息站 | tech | — | [31] |
+| 31 | property | 多倫多港灣 | tech | $1750 | [32] |
+| 32 | property | 洛杉磯市中心 | tech | $1900 | [33] |
+| 33 | property | 里約海灘 | green | $1500 | [34] |
+| 34 | property | 聖保羅 | green | $1450 | [35] |
+| 35 | property | 布宜諾斯艾利斯 | green | $1400 | [0] |
+| 36 | bank | 銀行 | tech | — | [37] |
+| 37 | property | 雪梨港灣 | tech | $1800 | [38] |
+| 38 | property | 奧克蘭海灣 | tech | $1600 | [39] |
+| 39 | hospital | 醫院 | tech | — | [40] |
+| 40 | property | 檀香山海灘 | tech | $1650 | [41] |
+| 41 | property | 墨爾本 | green | $1550 | [17] |
+| 42 | merchant | 神秘商人 | green | — | [43] |
+| 43 | property | 墨西哥城老城 | green | $1400 | [44] |
+| 44 | jail | 監獄/拘留所 | green | — | [45] |
+| 45 | island | 無人島 | green | — | [46] |
+| 46 | airport | 太平洋機場 | green | — | [47] |
+| 47 | chance | 機會 | green | — | [0] |
 
 ### 2.1 格類型判定
 
-- **property**：18 格地產。**district**（區）＝`harbor:[1,2,4]`、`oldtown:[6,7,9]`、`tech:[10,11,13]`、`arts:[15,17,18]`、`green:[20,22,23]`、`skyline:[25,26,28]`。
-- **facility（設施格）**：`[5, 8, 14, 21, 29]`（airport, bank, merchant, hospital, rest）。
+- **property（land）**：35 格地產。**district（zone）**＝`harbor:[1,2,4,5,6,7]`、`oldtown:[8,9,11,12,13,14]`、`arts:[15,16,18,19,20,21]`、`skyline:[23,24,25,26,27,28]`、`tech:[29,31,32,37,38,40]`、`green:[33,34,35,41,43]`。同區全數持有且未抵押 → 整區租金 +50%（規則不變，分組改以 zone 計算）。
+- **facility（設施格）**：`[17, 30, 36, 39, 42, 46]`（airport, rest, bank, hospital, merchant, airport）。
 - **special（特殊格）**：所有非地產且 `idx != 0`（chance、destiny、airport、bank、merchant、jail、hospital、tax、rest、island）。
-- **chance**：`[3, 19, 30]`；**destiny**：`[12, 31]`。
-- 機場可飛往的地產入口格：`[1, 6, 10, 15, 20, 25]`。
+- **chance**：`[3, 47]`；**destiny**：`[22]`。
+- 機場可飛往的地產入口格（各區首格）：`[1, 8, 15, 23, 29, 33]`。
+- **分岔規則**：沿 `next` 邊逐步移動；當棋子站在分岔格（8 或 26）且尚有剩餘步數要離開時，核心建立 `fork_choice` pending（玩家選主環/支線，AI 依投影落點收益評估），選定後沿該邊走一格並繼續走完剩餘步數（可能再次遇分岔）。在分岔格停下（步數用完）不觸發選路，下次移動第一步才選。
+- 地產價格 $600–$1,900（交付資料內含）；租金/升級/抵押公式與舊棋盤相同比例（3.1 節），起始現金與薪水等數值本輪未改（見第 11 節平衡紀錄）。
+
 
 ---
 
@@ -167,8 +192,8 @@
 
 ### 4.4 逐步移動與落點
 
-- `move_steps(player_id, steps)`：每格 `position = (position+1) % 32`，事件 `PawnStepped{player_id, from, to, step, total_steps}`。
-- 每步從 31→0：觸發過起點結算（6.1，含小偷被動瞬間？小偷被動於「移動經過對手位置」：每進入一格時檢查該格上是否有其他存活對手；若是小偷本人、目標為警察則跳過；每回合最多一次，偷 min(15, 對手現金)；事件 `PassiveTriggered{character:\"thief\"}` + `PaymentMade?` 用 `MoneyTransferred{from,to,amount,reason:\"thief_steal\"}`；若對手現金為 0 不觸發也不消耗次數。順序：先進入格→小偷檢查→若為起點(0)則發薪水；其實先後不影響，規格固定「先小偷、後起點薪水」）。敵人現金為 0 不偷。
+- `move_steps(player_id, steps)`：沿棋盤 `next` 邊逐步移動，每步事件 `PawnStepped{player_id, from, to, step, total_steps}`；走到分岔格且尚有剩餘步數時建立 `fork_choice` pending（見 2.1），選路後繼續走完剩餘步數。
+- 每步進入 idx 0（邊 35→0 或 47→0）：觸發過起點結算（6.1，含小偷被動瞬間？小偷被動於「移動經過對手位置」：每進入一格時檢查該格上是否有其他存活對手；若是小偷本人、目標為警察則跳過；每回合最多一次，偷 min(15, 對手現金)；事件 `PassiveTriggered{character:\"thief\"}` + `PaymentMade?` 用 `MoneyTransferred{from,to,amount,reason:\"thief_steal\"}`；若對手現金為 0 不觸發也不消耗次數。順序：先進入格→小偷檢查→若為起點(0)則發薪水；其實先後不影響，規格固定「先小偷、後起點薪水」）。敵人現金為 0 不偷。
 - 走到最後一格 → 事件 `TileResolved{player_id, tile_index, tile_type}` → 依 4.5 結算。若卡片/移動造成連鎖移動或傳送，遞迴處理但每種 pending/卡片都要被解決才繼續。
 - 落點結算後的回復：
   - 若玩家被淘汰 → 下一位（若遊戲結束則 finished）。
@@ -261,7 +286,7 @@
 ### 6.1 收入與過起點結算
 
 - 統一收入 `gain(player, amount, reason)`：cash += amount；事件 `MoneyGained{player_id, amount, reason}`。無上限（除技能/卡片註明）。
-- **過起點**（移動步伐由 31→0、或擲骰抵達 0）觸發 `PassPassStart` 結算（直接傳送/飛往/teleport 不觸發）：
+- **過起點**（移動步伐由 35→0 或 47→0、或擲骰抵達 0）觸發 `PassPassStart` 結算（直接傳送/飛往/teleport 不觸發）：
   1. `lap_count += 1`（初始 0；每次過起點 +1，供占卜師每圈旗標比較）。
   2. 基本薪水 `base = 200`；若 `salary_double` 生效 → `base = 400` 並消耗；`cash += base`；事件 `SalaryCollected{player_id, base:200, amount:base, doubled:bool}`（MoneyGained 不重複發，SalaryCollected 即代表收入）。
   3. 角色加成（各自發 `PassiveTriggered` + `MoneyGained`）：

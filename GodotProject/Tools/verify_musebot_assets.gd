@@ -29,6 +29,7 @@ func _run() -> void:
 		await process_frame
 	for name in BOARD_ASSETS:
 		await _check_board_asset(name)
+	await _check_map_asset()
 	print("VERIFY_RESULT failures=%d" % _failures)
 	quit(1 if _failures > 0 else 0)
 
@@ -79,6 +80,34 @@ func _check_character(asset_id: String) -> void:
 	else:
 		print("CHAR %s OK bones=%d tris=%d clips=%d" % [asset_id, bones, tris, clips.size()])
 	pawn.queue_free()
+
+func _check_map_asset() -> void:
+	var path := "res://Assets/board/board_blender_map.glb"
+	if not ResourceLoader.exists(path):
+		print("MAP board_blender_map FAIL missing")
+		_failures += 1
+		return
+	var houses := 0
+	var scene := load(path) as PackedScene
+	if scene == null:
+		print("MAP board_blender_map FAIL load")
+		_failures += 1
+		return
+	var inst := scene.instantiate() as Node3D
+	var stack: Array = [inst]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if str(n.name).begins_with("house_"):
+			houses += 1
+		for c in n.get_children():
+			stack.append(c)
+	inst.free()
+	if houses < 35:
+		print("MAP board_blender_map FAIL baked_houses=%d" % houses)
+		_failures += 1
+	else:
+		print("MAP board_blender_map OK baked_houses=%d" % houses)
+
 
 func _check_board_asset(asset_name: String) -> void:
 	var path := "res://Assets/musebot/board/%s.glb" % asset_name

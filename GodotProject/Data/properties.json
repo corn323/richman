@@ -5,324 +5,630 @@
       "tile_index": 1,
       "district_id": "harbor",
       "name_key": "property.1.name",
-      "price": 120,
-      "base_rent": 12,
-      "upgrade_cost": 60,
+      "price": 600,
+      "base_rent": 60,
+      "upgrade_cost": 300,
       "rent_levels": [
-        12,
-        26,
-        48,
-        72
+        60,
+        132,
+        240,
+        360
       ],
-      "mortgage_value": 60,
-      "redeem_cost": 66,
-      "building_sell_value": 30
+      "mortgage_value": 300,
+      "redeem_cost": 330,
+      "building_sell_value": 150
     },
     {
       "id": "2",
       "tile_index": 2,
       "district_id": "harbor",
       "name_key": "property.2.name",
-      "price": 140,
-      "base_rent": 14,
-      "upgrade_cost": 70,
+      "price": 700,
+      "base_rent": 70,
+      "upgrade_cost": 350,
       "rent_levels": [
-        14,
-        31,
-        56,
-        84
+        70,
+        154,
+        280,
+        420
       ],
-      "mortgage_value": 70,
-      "redeem_cost": 77,
-      "building_sell_value": 35
+      "mortgage_value": 350,
+      "redeem_cost": 385,
+      "building_sell_value": 175
     },
     {
       "id": "4",
       "tile_index": 4,
       "district_id": "harbor",
       "name_key": "property.4.name",
-      "price": 160,
-      "base_rent": 16,
-      "upgrade_cost": 80,
+      "price": 900,
+      "base_rent": 90,
+      "upgrade_cost": 450,
       "rent_levels": [
-        16,
-        35,
-        64,
-        96
+        90,
+        198,
+        360,
+        540
       ],
-      "mortgage_value": 80,
-      "redeem_cost": 88,
-      "building_sell_value": 40
+      "mortgage_value": 450,
+      "redeem_cost": 495,
+      "building_sell_value": 225
+    },
+    {
+      "id": "5",
+      "tile_index": 5,
+      "district_id": "harbor",
+      "name_key": "property.5.name",
+      "price": 1000,
+      "base_rent": 100,
+      "upgrade_cost": 500,
+      "rent_levels": [
+        100,
+        220,
+        400,
+        600
+      ],
+      "mortgage_value": 500,
+      "redeem_cost": 550,
+      "building_sell_value": 250
     },
     {
       "id": "6",
       "tile_index": 6,
-      "district_id": "oldtown",
+      "district_id": "harbor",
       "name_key": "property.6.name",
-      "price": 160,
-      "base_rent": 16,
-      "upgrade_cost": 80,
+      "price": 800,
+      "base_rent": 80,
+      "upgrade_cost": 400,
       "rent_levels": [
-        16,
-        35,
-        64,
-        96
+        80,
+        176,
+        320,
+        480
       ],
-      "mortgage_value": 80,
-      "redeem_cost": 88,
-      "building_sell_value": 40
+      "mortgage_value": 400,
+      "redeem_cost": 440,
+      "building_sell_value": 200
     },
     {
       "id": "7",
       "tile_index": 7,
-      "district_id": "oldtown",
+      "district_id": "harbor",
       "name_key": "property.7.name",
-      "price": 180,
-      "base_rent": 18,
-      "upgrade_cost": 90,
+      "price": 850,
+      "base_rent": 85,
+      "upgrade_cost": 425,
       "rent_levels": [
-        18,
-        40,
-        72,
-        108
+        85,
+        187,
+        340,
+        510
       ],
-      "mortgage_value": 90,
-      "redeem_cost": 99,
-      "building_sell_value": 45
+      "mortgage_value": 425,
+      "redeem_cost": 468,
+      "building_sell_value": 213
+    },
+    {
+      "id": "8",
+      "tile_index": 8,
+      "district_id": "oldtown",
+      "name_key": "property.8.name",
+      "price": 900,
+      "base_rent": 90,
+      "upgrade_cost": 450,
+      "rent_levels": [
+        90,
+        198,
+        360,
+        540
+      ],
+      "mortgage_value": 450,
+      "redeem_cost": 495,
+      "building_sell_value": 225
     },
     {
       "id": "9",
       "tile_index": 9,
       "district_id": "oldtown",
       "name_key": "property.9.name",
-      "price": 200,
-      "base_rent": 20,
-      "upgrade_cost": 100,
+      "price": 1100,
+      "base_rent": 110,
+      "upgrade_cost": 550,
       "rent_levels": [
-        20,
-        44,
-        80,
-        120
+        110,
+        242,
+        440,
+        660
       ],
-      "mortgage_value": 100,
-      "redeem_cost": 110,
-      "building_sell_value": 50
-    },
-    {
-      "id": "10",
-      "tile_index": 10,
-      "district_id": "tech",
-      "name_key": "property.10.name",
-      "price": 200,
-      "base_rent": 20,
-      "upgrade_cost": 100,
-      "rent_levels": [
-        20,
-        44,
-        80,
-        120
-      ],
-      "mortgage_value": 100,
-      "redeem_cost": 110,
-      "building_sell_value": 50
+      "mortgage_value": 550,
+      "redeem_cost": 605,
+      "building_sell_value": 275
     },
     {
       "id": "11",
       "tile_index": 11,
-      "district_id": "tech",
+      "district_id": "oldtown",
       "name_key": "property.11.name",
-      "price": 220,
-      "base_rent": 22,
-      "upgrade_cost": 110,
+      "price": 1200,
+      "base_rent": 120,
+      "upgrade_cost": 600,
       "rent_levels": [
-        22,
-        48,
-        88,
-        132
+        120,
+        264,
+        480,
+        720
       ],
-      "mortgage_value": 110,
-      "redeem_cost": 121,
-      "building_sell_value": 55
+      "mortgage_value": 600,
+      "redeem_cost": 660,
+      "building_sell_value": 300
+    },
+    {
+      "id": "12",
+      "tile_index": 12,
+      "district_id": "oldtown",
+      "name_key": "property.12.name",
+      "price": 1000,
+      "base_rent": 100,
+      "upgrade_cost": 500,
+      "rent_levels": [
+        100,
+        220,
+        400,
+        600
+      ],
+      "mortgage_value": 500,
+      "redeem_cost": 550,
+      "building_sell_value": 250
     },
     {
       "id": "13",
       "tile_index": 13,
-      "district_id": "tech",
+      "district_id": "oldtown",
       "name_key": "property.13.name",
-      "price": 240,
-      "base_rent": 24,
-      "upgrade_cost": 120,
+      "price": 1100,
+      "base_rent": 110,
+      "upgrade_cost": 550,
       "rent_levels": [
-        24,
-        53,
-        96,
-        144
+        110,
+        242,
+        440,
+        660
       ],
-      "mortgage_value": 120,
-      "redeem_cost": 132,
-      "building_sell_value": 60
+      "mortgage_value": 550,
+      "redeem_cost": 605,
+      "building_sell_value": 275
+    },
+    {
+      "id": "14",
+      "tile_index": 14,
+      "district_id": "oldtown",
+      "name_key": "property.14.name",
+      "price": 950,
+      "base_rent": 95,
+      "upgrade_cost": 475,
+      "rent_levels": [
+        95,
+        209,
+        380,
+        570
+      ],
+      "mortgage_value": 475,
+      "redeem_cost": 523,
+      "building_sell_value": 238
     },
     {
       "id": "15",
       "tile_index": 15,
       "district_id": "arts",
       "name_key": "property.15.name",
-      "price": 220,
-      "base_rent": 22,
-      "upgrade_cost": 110,
+      "price": 1300,
+      "base_rent": 130,
+      "upgrade_cost": 650,
       "rent_levels": [
-        22,
-        48,
-        88,
-        132
+        130,
+        286,
+        520,
+        780
       ],
-      "mortgage_value": 110,
-      "redeem_cost": 121,
-      "building_sell_value": 55
+      "mortgage_value": 650,
+      "redeem_cost": 715,
+      "building_sell_value": 325
     },
     {
-      "id": "17",
-      "tile_index": 17,
+      "id": "16",
+      "tile_index": 16,
       "district_id": "arts",
-      "name_key": "property.17.name",
-      "price": 240,
-      "base_rent": 24,
-      "upgrade_cost": 120,
+      "name_key": "property.16.name",
+      "price": 1500,
+      "base_rent": 150,
+      "upgrade_cost": 750,
       "rent_levels": [
-        24,
-        53,
-        96,
-        144
+        150,
+        330,
+        600,
+        900
       ],
-      "mortgage_value": 120,
-      "redeem_cost": 132,
-      "building_sell_value": 60
+      "mortgage_value": 750,
+      "redeem_cost": 825,
+      "building_sell_value": 375
     },
     {
       "id": "18",
       "tile_index": 18,
       "district_id": "arts",
       "name_key": "property.18.name",
-      "price": 260,
-      "base_rent": 26,
-      "upgrade_cost": 130,
+      "price": 1600,
+      "base_rent": 160,
+      "upgrade_cost": 800,
       "rent_levels": [
-        26,
-        57,
-        104,
-        156
+        160,
+        352,
+        640,
+        960
       ],
-      "mortgage_value": 130,
-      "redeem_cost": 143,
-      "building_sell_value": 65
+      "mortgage_value": 800,
+      "redeem_cost": 880,
+      "building_sell_value": 400
+    },
+    {
+      "id": "19",
+      "tile_index": 19,
+      "district_id": "arts",
+      "name_key": "property.19.name",
+      "price": 1700,
+      "base_rent": 170,
+      "upgrade_cost": 850,
+      "rent_levels": [
+        170,
+        374,
+        680,
+        1020
+      ],
+      "mortgage_value": 850,
+      "redeem_cost": 935,
+      "building_sell_value": 425
     },
     {
       "id": "20",
       "tile_index": 20,
-      "district_id": "green",
+      "district_id": "arts",
       "name_key": "property.20.name",
-      "price": 240,
-      "base_rent": 24,
-      "upgrade_cost": 120,
+      "price": 1500,
+      "base_rent": 150,
+      "upgrade_cost": 750,
       "rent_levels": [
-        24,
-        53,
-        96,
-        144
+        150,
+        330,
+        600,
+        900
       ],
-      "mortgage_value": 120,
-      "redeem_cost": 132,
-      "building_sell_value": 60
+      "mortgage_value": 750,
+      "redeem_cost": 825,
+      "building_sell_value": 375
     },
     {
-      "id": "22",
-      "tile_index": 22,
-      "district_id": "green",
-      "name_key": "property.22.name",
-      "price": 260,
-      "base_rent": 26,
-      "upgrade_cost": 130,
+      "id": "21",
+      "tile_index": 21,
+      "district_id": "arts",
+      "name_key": "property.21.name",
+      "price": 1550,
+      "base_rent": 155,
+      "upgrade_cost": 775,
       "rent_levels": [
-        26,
-        57,
-        104,
-        156
+        155,
+        341,
+        620,
+        930
       ],
-      "mortgage_value": 130,
-      "redeem_cost": 143,
-      "building_sell_value": 65
+      "mortgage_value": 775,
+      "redeem_cost": 853,
+      "building_sell_value": 388
     },
     {
       "id": "23",
       "tile_index": 23,
-      "district_id": "green",
+      "district_id": "skyline",
       "name_key": "property.23.name",
-      "price": 280,
-      "base_rent": 28,
-      "upgrade_cost": 140,
+      "price": 1600,
+      "base_rent": 160,
+      "upgrade_cost": 800,
       "rent_levels": [
-        28,
-        62,
-        112,
-        168
+        160,
+        352,
+        640,
+        960
       ],
-      "mortgage_value": 140,
-      "redeem_cost": 154,
-      "building_sell_value": 70
+      "mortgage_value": 800,
+      "redeem_cost": 880,
+      "building_sell_value": 400
+    },
+    {
+      "id": "24",
+      "tile_index": 24,
+      "district_id": "skyline",
+      "name_key": "property.24.name",
+      "price": 1650,
+      "base_rent": 165,
+      "upgrade_cost": 825,
+      "rent_levels": [
+        165,
+        363,
+        660,
+        990
+      ],
+      "mortgage_value": 825,
+      "redeem_cost": 908,
+      "building_sell_value": 413
     },
     {
       "id": "25",
       "tile_index": 25,
       "district_id": "skyline",
       "name_key": "property.25.name",
-      "price": 280,
-      "base_rent": 28,
-      "upgrade_cost": 140,
+      "price": 1700,
+      "base_rent": 170,
+      "upgrade_cost": 850,
       "rent_levels": [
-        28,
-        62,
-        112,
-        168
+        170,
+        374,
+        680,
+        1020
       ],
-      "mortgage_value": 140,
-      "redeem_cost": 154,
-      "building_sell_value": 70
+      "mortgage_value": 850,
+      "redeem_cost": 935,
+      "building_sell_value": 425
     },
     {
       "id": "26",
       "tile_index": 26,
       "district_id": "skyline",
       "name_key": "property.26.name",
-      "price": 300,
-      "base_rent": 30,
-      "upgrade_cost": 150,
+      "price": 1800,
+      "base_rent": 180,
+      "upgrade_cost": 900,
       "rent_levels": [
-        30,
-        66,
-        120,
-        180
+        180,
+        396,
+        720,
+        1080
       ],
-      "mortgage_value": 150,
-      "redeem_cost": 165,
-      "building_sell_value": 75
+      "mortgage_value": 900,
+      "redeem_cost": 990,
+      "building_sell_value": 450
+    },
+    {
+      "id": "27",
+      "tile_index": 27,
+      "district_id": "skyline",
+      "name_key": "property.27.name",
+      "price": 1750,
+      "base_rent": 175,
+      "upgrade_cost": 875,
+      "rent_levels": [
+        175,
+        385,
+        700,
+        1050
+      ],
+      "mortgage_value": 875,
+      "redeem_cost": 963,
+      "building_sell_value": 438
     },
     {
       "id": "28",
       "tile_index": 28,
       "district_id": "skyline",
       "name_key": "property.28.name",
-      "price": 320,
-      "base_rent": 32,
-      "upgrade_cost": 160,
+      "price": 1850,
+      "base_rent": 185,
+      "upgrade_cost": 925,
       "rent_levels": [
-        32,
-        70,
-        128,
-        192
+        185,
+        407,
+        740,
+        1110
       ],
-      "mortgage_value": 160,
-      "redeem_cost": 176,
-      "building_sell_value": 80
+      "mortgage_value": 925,
+      "redeem_cost": 1018,
+      "building_sell_value": 463
+    },
+    {
+      "id": "29",
+      "tile_index": 29,
+      "district_id": "tech",
+      "name_key": "property.29.name",
+      "price": 1700,
+      "base_rent": 170,
+      "upgrade_cost": 850,
+      "rent_levels": [
+        170,
+        374,
+        680,
+        1020
+      ],
+      "mortgage_value": 850,
+      "redeem_cost": 935,
+      "building_sell_value": 425
+    },
+    {
+      "id": "31",
+      "tile_index": 31,
+      "district_id": "tech",
+      "name_key": "property.31.name",
+      "price": 1750,
+      "base_rent": 175,
+      "upgrade_cost": 875,
+      "rent_levels": [
+        175,
+        385,
+        700,
+        1050
+      ],
+      "mortgage_value": 875,
+      "redeem_cost": 963,
+      "building_sell_value": 438
+    },
+    {
+      "id": "32",
+      "tile_index": 32,
+      "district_id": "tech",
+      "name_key": "property.32.name",
+      "price": 1900,
+      "base_rent": 190,
+      "upgrade_cost": 950,
+      "rent_levels": [
+        190,
+        418,
+        760,
+        1140
+      ],
+      "mortgage_value": 950,
+      "redeem_cost": 1045,
+      "building_sell_value": 475
+    },
+    {
+      "id": "33",
+      "tile_index": 33,
+      "district_id": "green",
+      "name_key": "property.33.name",
+      "price": 1500,
+      "base_rent": 150,
+      "upgrade_cost": 750,
+      "rent_levels": [
+        150,
+        330,
+        600,
+        900
+      ],
+      "mortgage_value": 750,
+      "redeem_cost": 825,
+      "building_sell_value": 375
+    },
+    {
+      "id": "34",
+      "tile_index": 34,
+      "district_id": "green",
+      "name_key": "property.34.name",
+      "price": 1450,
+      "base_rent": 145,
+      "upgrade_cost": 725,
+      "rent_levels": [
+        145,
+        319,
+        580,
+        870
+      ],
+      "mortgage_value": 725,
+      "redeem_cost": 798,
+      "building_sell_value": 363
+    },
+    {
+      "id": "35",
+      "tile_index": 35,
+      "district_id": "green",
+      "name_key": "property.35.name",
+      "price": 1400,
+      "base_rent": 140,
+      "upgrade_cost": 700,
+      "rent_levels": [
+        140,
+        308,
+        560,
+        840
+      ],
+      "mortgage_value": 700,
+      "redeem_cost": 770,
+      "building_sell_value": 350
+    },
+    {
+      "id": "37",
+      "tile_index": 37,
+      "district_id": "tech",
+      "name_key": "property.37.name",
+      "price": 1800,
+      "base_rent": 180,
+      "upgrade_cost": 900,
+      "rent_levels": [
+        180,
+        396,
+        720,
+        1080
+      ],
+      "mortgage_value": 900,
+      "redeem_cost": 990,
+      "building_sell_value": 450
+    },
+    {
+      "id": "38",
+      "tile_index": 38,
+      "district_id": "tech",
+      "name_key": "property.38.name",
+      "price": 1600,
+      "base_rent": 160,
+      "upgrade_cost": 800,
+      "rent_levels": [
+        160,
+        352,
+        640,
+        960
+      ],
+      "mortgage_value": 800,
+      "redeem_cost": 880,
+      "building_sell_value": 400
+    },
+    {
+      "id": "40",
+      "tile_index": 40,
+      "district_id": "tech",
+      "name_key": "property.40.name",
+      "price": 1650,
+      "base_rent": 165,
+      "upgrade_cost": 825,
+      "rent_levels": [
+        165,
+        363,
+        660,
+        990
+      ],
+      "mortgage_value": 825,
+      "redeem_cost": 908,
+      "building_sell_value": 413
+    },
+    {
+      "id": "41",
+      "tile_index": 41,
+      "district_id": "green",
+      "name_key": "property.41.name",
+      "price": 1550,
+      "base_rent": 155,
+      "upgrade_cost": 775,
+      "rent_levels": [
+        155,
+        341,
+        620,
+        930
+      ],
+      "mortgage_value": 775,
+      "redeem_cost": 853,
+      "building_sell_value": 388
+    },
+    {
+      "id": "43",
+      "tile_index": 43,
+      "district_id": "green",
+      "name_key": "property.43.name",
+      "price": 1400,
+      "base_rent": 140,
+      "upgrade_cost": 700,
+      "rent_levels": [
+        140,
+        308,
+        560,
+        840
+      ],
+      "mortgage_value": 700,
+      "redeem_cost": 770,
+      "building_sell_value": 350
     }
   ]
 }

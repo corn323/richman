@@ -120,3 +120,45 @@ VERIFY_RESULT failures=0
 - 本樹即驗收成果之單一 root commit（見 HEAD）：全部歷史（49 筆）已依使用者指示 squash 為一筆，summary 與 description 由該 commit 訊息記錄。squash 前之提交曾以一般 fast-forward 推送並通過 CI（見 §8）；本次以 `git push --force-with-lease` 將 master 替換為單一 root commit。tree 內容與 squash 前一致，僅本節文字同步更新。
 - 未刪除任何分支或 tag：本機 `backup/pre-gdscript-remake`、`phase1/core-rework`、遠端 `v0.1.0` tag／release 皆保留，因此舊歷史仍可經由這些參照回溯；但 `master` 本身只有一筆 commit。
 - 本次不建立新 tag、不發布 GitHub Release。
+
+## 11. 第二輪：48 格 Blender 分岔地圖整合（2026-12-16）
+
+依使用者 GOAL（`musebot/richman-blender-map/.../GOAL_PROMPT.md`）執行；交付真源為 `board_dice_data.json`（`board_fork_data.json` 同步為 48 格版）。
+
+### 11.1 拓撲與資料
+
+- 48 格：主環 0–35 + 支線 A（分岔 8 → 36 銀行→37 雪梨→38 奧克蘭→39 醫院→40 檀香山→41 墨爾本 → 匯入 17）+ 支線 B（分岔 26 → 42 商人→43 墨西哥城→44 監獄→45 無人島→46 太平洋機場→47 機會 → 匯入 0）。Graph 驗證（`GameData.validate` BFS）：nodes=48、edges=50、forks=[8,26]、dead_ends=0、每格可達起點且可回起點。
+- 35 塊地產（$600–$1,900，六區 5–6 塊；公式沿用舊比例，租金 = 價×10% 起、Lv3 = 6×base）+ 13 互動格（起點/機會 3,47/命運 22/稅金 10/機場 17,46/休息 30/銀行 36/醫院 39/商人 42/監獄 44/荒島 45）。資料由 `GodotProject/Tools/build_board48_data.py` 自交付 JSON 產生 `Data/board.json`、`properties.json`、三語格名（tile/property）與 `fork.*` 文案；`config` 的機場目的地改為各區入口 `[1,8,15,23,29,33]`、設施格改為 `[17,30,36,39,42,46]`。
+- 移動改沿 `next` 邊逐步（`PawnStepped`）；在分岔格尚有剩餘步數時建立 `fork_choice` pending（選路後續行，卡片 `move_forward`/計程車技能同理，導遊技能以 BFS 強制路徑不中斷）；過起點邊為 35→0 與 47→0。AI 以「落點 `_tile_score` + 經過起點獎勵 + 路徑正分攤」投影選路。存檔相容：舊 32 格存檔因地產/格數不符由 `from_state` 拒絕載入（`load_error`，不 crash）；`fork_choice` pending 可序列化 round-trip。
+
+### 11.2 素材與呈現
+
+- 搬入正式目錄（雜湊驗證後刪交付重複副本與 zip）：整圖 `Assets/board/board_blender_map.glb`（15,231,760 bytes，Godot 4.7.2 匯入成功、326 nodes）、設施 7 件 `Assets/facilities/`、房屋三階 `Assets/buildings/`；工具 → `musebot/tools/build_blender_map.py`，預覽 → `musebot/previews/`，彩蛋/INTEGRATION 原件留 `musebot/richman-blender-map/`。
+- BoardView 載入整圖（原點即地圖原點）：棋子以 `position + stand_offsets[player_slot]` 站位（+圓盤面高 0.18）；烘焙建築於 Lv0 可見、Lv≥1 隱藏並在原 plot transform 貼 `house_lvN`（0.6×，不重疊穿模，截圖確認）；獨立設施 GLB 不另實例化（已烘焙於圖內，避免重疊）；舊 `Assets/musebot/board/` 標 `superseded-board48` 僅備援。地形頂點色修復：載入時對白色基色且含 COLOR_0 的材質啟用 `vertex_color_use_as_albedo`（原匯入設定下地形全白）。
+- 鏡頭：遠距上限 170、全景約 85–105 m（R 重置）、T 切換跟隨（focus 棋子、距離拉近至 12 m 街道視角）；分岔 UI 顯示兩路線名與接下來 4 格名（實機截圖 `fork.png` 已觸發）。
+- Manifest：101 筆（角色 24 維持、整圖+房屋 integrated 4、設施 standalone 7、舊棋盤 superseded 20、placeholder 46）；`verify_musebot_assets` 新增整圖檢查（baked_houses=35）。
+
+### 11.3 驗證結果（本輪實際執行）
+
+```text
+$ godot --headless --editor --path GodotProject --import --quit     # OK（含 board_blender_map.glb 11 項新資產）
+$ godot --headless --path GodotProject --script res://Tests/run_tests.gd
+RESULT pass=16368 fail=0 skip=0
+$ godot --headless --path GodotProject --script res://Tools/check_localization.gd
+LOCALIZATION CHECK: ALL PASS (503 referenced keys)
+$ godot --headless --path GodotProject --script res://Tools/save_load_check.gd
+SAVE/LOAD CHECK: ALL PASS
+$ godot --headless --path GodotProject --script res://Tools/verify_musebot_assets.gd
+MAP board_blender_map OK baked_houses=35 / VERIFY_RESULT failures=0
+$ godot --headless --path GodotProject --script res://Tests/run_simulation.gd -- --games=1000 --seed=20261216
+SIM_RESULT games=1000/1000 failures=0 elapsed_ms=130237 avg_turns=178.2 avg_commands=592.8 bankruptcies_per_game=0.15 loans=2662 trades=1397/1397 skills=7813 items=99/874 cards=10402
+```
+
+桌面截圖（`artifacts/screens/`，不進 Git）：`main_menu`（全景島嶼）、`gameplay_board`（起點拱門雙棋子同格站位）、`follow_street`（街道跟隨：棋子立於 38 號圓盤、前方圓盤可數）、`fork`（分岔選路：主環 杜拜老城→稅金→伊斯坦堡大巴扎→孟買 vs 支線 銀行→雪梨→奧克蘭→醫院）、`game_over`（60 回合結算）。效能（Forward Plus、1920×1080、RX 9070 XT、--benchmark 800 frames）：平均 **148.4 FPS**、最低 70、draw calls 458、primitives 326,360、VRAM 222.3 MB、nodes 845。
+
+### 11.4 已知限制與平衡紀錄
+
+- 建築師出現勝率 75.2%（94/125）明顯離群、新地價下購地僅 5.7 塊/局（起始現金/薪水未隨尺度調整）、交易接受率本次 100%（提案僅 1.4/局）——依 GOAL「先記錄不擅改」本輪不改數值，列後續平衡專項（D-033）。
+- 整圖烘焙招牌為中文（en/ja 僅 UI 面板本地化）；圓盤編號方向依各格 side，背向鏡頭時呈倒置（站位點與順序仍可數）。
+- 整圖約 27 萬面／15 MB：桌上型效能無礙；行動裝置建議 LOD 或樹木 MultiMesh（交付方同建議，未在本輪實作）。
+- 歷史整理：master 已 squash 為單一 root commit 並 force-with-lease 推送；`backup/pre-gdscript-remake`、`phase1/core-rework` 分支已刪除（本機＋遠端）；未建立新 tag、未發布新 Release（既有 `v0.1.0` 未更動，D-034）。

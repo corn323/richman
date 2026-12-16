@@ -134,9 +134,10 @@ state = {
 | type | 額外欄位 | 合法 choice（`resolve_decision`） | 決策者 |
 |---|---|---|---|
 | `buy_property` | `tile_index`, `property_id`, `price`（已含房仲折扣）, `discounted`: bool | `"buy"`（需現金≥price）、`"decline"` | 當前玩家 |
-| `airport_flight` | `tile_index`: 5, `fee`: 60, `destinations`: `[1,6,10,15,20,25]`, `free`: bool（飛行員） | `{"action":"skip"}` 或 `{"action":"fly","tile_index":t}`（t ∈ destinations；現金≥fee 或 free） | 當前玩家 |
+| `airport_flight` | `tile_index`（機場格）, `fee`: 60, `destinations`: `[1,8,15,23,29,33]`, `free`: bool（飛行員） | `{"action":"skip"}` 或 `{"action":"fly","tile_index":t}`（t ∈ destinations；現金≥fee 或 free） | 當前玩家 |
 | `card_choice` | `deck`, `card_id`, `options`: `[{"id": option_id, "title_key": "card.<id>.choice.<opt>.title"}, ...]` | option id 字串 | 當前玩家 |
 | `trade_offer` | `from_id`, `offer`: `{cash:int, property_ids:[...]}`, `request`: `{cash:int, property_ids:[...]}` | `"accept"`, `"decline"` | 交易對象（target） |
+| `fork_choice` | `tile_index`（分岔格 8/26）, `options`: `[{next_index, preview:[...]}]`, `remaining_steps`, `step_index`, `total_steps`, `is_double`, `from_card` | `{"action":"take_route","next_index":t}`（t ∈ options） | 當前玩家（或該回合 AI） |
 
 - `get_legal_commands(player_id)` 在 `awaiting_decision` 只對 `pending.player_id` 回傳 `resolve_decision` 命令清單（每個合法 choice 一筆，含 `decision_id`）。對其他玩家回傳 `[]`。
 - `resolve_decision` 驗證 `player_id == pending.player_id`、`decision_id == pending.decision_id`、choice 合法；否則回傳錯誤且不變更 state。
@@ -221,7 +222,7 @@ state = {
   - `items: Dictionary`、`cards: Dictionary`、`card_ids_by_deck: {chance:[...], destiny:[...]}`
   - `errors: Array[String]`（驗證錯誤；`validate()` 靜態方法回傳 `Array[String]`）
 - `Scripts/data/data_loader.gd`（Godot 層，可用 FileAccess）：`static func load_game_data(base_dir := "res://Data") -> GameData` 讀取 6 個 JSON 並呼叫 `GameData.from_dicts`；缺檔/JSON 解析錯誤/驗證錯誤需清楚回報（`push_error` 並保留 errors；載入失敗時 `GameData.errors` 非空）。測試與模擬用此 Loader 或直接 `GameData.from_dicts`。
-- Data 驗證（Loader/GameData 與測試皆檢查）：棋盤 32 格、index 0..31 無重複、四角與 6 區各 3 塊、共 18 地產；每塊地產有對應 tile_index；cards 共 24（12+12），id 唯一；characters 24 個 id 唯一且 active timing/cooldown/uses 合理；items 6 種；config 齊全；Localization key 存在性由測試或 SubQ 腳本核對（Core 不直接讀 Localization，可於 Tests 用 FileAccess 驗證）。
+- Data 驗證（Loader/GameData 與測試皆檢查）：棋盤為 48 格有向圖（index 0..47 無重複、每格 `next` 非空且合法、每格自起點可達且可回起點、無死路；分岔格 8/26 各有 2 條 next）、6 區各 5–6 塊（district tiles 與格上 zone 一致）、共 35 地產（與 property 格數一致，每塊地產有對應 tile_index 且公式正確）；機場目的地為合法不重複格號；cards 共 24（12+12），id 唯一；characters 24 個 id 唯一且 active timing/cooldown/uses 合理；items 6 種；config 齊全。舊 32 格存檔因地產 id/格數不符將被 `from_state` 拒絕（load_error，不 crash）。Localization key 存在性由測試核對（Core 不直接讀 Localization）。
 
 ### 3.2 `GameSession`（`res://Scripts/core/game_session.gd`）
 
@@ -308,8 +309,8 @@ static func choose_trade(session: GameSession, player_id: int) -> Dictionary  # 
 - **cards.json**：`{"cards":[{"id":"chance_bank_dividend","deck":"chance","negative":false,"title_key":"card.chance_bank_dividend.title","desc_key":"card.chance_bank_dividend.desc","effect":{"type":"gain_money","amount":60}}, {"id":"chance_choice_tip",...,"effect":{"type":"choice","options":[{"id":"cash","title_key":"card.chance_choice_tip.choice.cash.title","effect":{"type":"gain_money","amount":70}},{"id":"item","title_key":"...","effect":{"type":"gain_item","item_id":"loaded_dice"}}]}}]}`（24 筆，12+12）。
 - **config.json**：GAME_DESIGN 第 11 節全部參數；另加 `"characters":`? 不放；`"ai": {"trade_value_thresholds": ...}` 可放 AI 調參（非玩家可見文字）。
 - 本地化 key 清單（SubQ 需全部提供 zh_TW/en/ja；ja 可先 fallback en，但不得缺 key）：
-  - `tile.<index>.name`（32 格，可含 corner 與特殊格）、`district.<id>.name`（6）
-  - `property.<id>.name`（18）、`property.<id>.desc`（可選）
+  - `tile.<index>.name`（48 格，可含 corner 與特殊格）、`district.<id>.name`（6）
+  - `property.<id>.name`（35）、`property.<id>.desc`（可選）
   - `character.<id>.name/.title/.desc`（24）
   - `skill.<id>.passive.name/.desc`、`skill.<id>.active.name/.desc`（24×2）
   - `item.<id>.name/.desc`（6）
@@ -349,7 +350,7 @@ static func choose_trade(session: GameSession, player_id: int) -> Dictionary  # 
 - `GameData`/`GameSession` 由 Presentation 建立（`GameData` 用 DataLoader；`new_game` 用 UI config；`from_state` 用存檔）。AI 回合由 Presentation 驅動：等待動畫佇列為空後，呼叫 `AiController.choose_command(session, decision_maker)`（或 `choose_trade`），執行並播放事件；以 await/計時器控制節奏，不可阻塞主執行緒（每次只跑一個 AI 命令後 await 動畫/短暫停，避免一次 while 跑完整局凍結畫面）。人類回合：UI 依 `get_legal_commands(player_id=0)` 與 `state.phase/pending` 啟用按鈕，所有按鈕 emit 命令 → `session.execute` → 播放事件 → 更新 UI。
 - 事件播放器：`EventAnimator` 佇列，逐一處理事件（骰子 tween、PawnStepped 逐格移動、PawnTeleported 弧線、MoneyGained/PaymentMade 金錢浮動、RentPaid 轉帳線/數字、PropertyPurchased/Upgraded/BuildingSold 建築模型切換、CardDrawn/CardResolved 卡牌翻面與效果、Detained/Released 欄杆/島/醫院演出、AirportFlightOffered/PlayerFlew 飛機飛行、MerchantVisited 商店、GameFinished 結果）；每個事件有合理時長（可被動畫速度設定縮放），動畫期間鎖輸入（避免與 state 不同步）；未知事件 type 記 warning 但不 crash；`GameFinished` 後切 GAME_OVER。
 - HUD：頂部回合/階段/目前玩家；玩家面板（角色圖示/名稱、現金、淨資產、負債、地產數、道具、拘留狀態、目前回合高亮）；當前玩家行動列（擲骰、結束回合、銀行、商店、交易、技能、道具、地圖/地產）；事件紀錄/訊息 toast；地產詳情面板（點擊棋盤格或地產列表：名稱、區域、價格、租金表、等級、擁有者、抵押、升級/賣屋/抵押/贖回按鈕，依合法命令顯示）；銀行面板（現金/負債/額度/利率/借還款按鈕/還清）；商店面板（6 道具價格/庫存/背包數）；交易面板（選對象、雙邊現金與地產勾選、提案；收到提案時接受/拒絕彈窗）；技能/道具面板（冷卻/剩餘次數/參數選擇，例如目標玩家、地產、區域、步數、機場目的地）；決策彈窗（買地/機場/卡牌選擇/交易）；拘留面板（保釋金/船費/逃脫令/逃脫擲骰/消防員技能）；遊戲結果排名。
-- 3D：棋盤 9×9 外圈與中央廣場；格台/格位高亮；棋子（24 角色 GLB，若無骨架則程序式彈跳/傾身/移動動畫；有 AnimationPlayer 時播放 ual_Idle/ual_Walk/ual_Run/ual_DiceThrow/ual_Victory/ual_Defeat/ual_Special）；地產建築模型（level 0–3 與六區風格；Placeholder 需美觀、有主色與清楚造型）；所有者旗幟可上色；中央六區地標；設施（機場飛機飛行、銀行、醫院、監獄、荒島、商人、稅務、休息站、起點拱門）；3D 骰子（滾動/結果顯示）；鏡頭（滑鼠右鍵/中鍵旋轉、滾輪縮放、平滑跟隨目前玩家/聚焦落點、主選單展示鏡頭、重置）；環境光/霧/背景不依賴外部下載素材；Forward Plus 設定。
+- 3D：棋盤為 Blender 整圖 GLB（48 格分岔島嶼：主環＋支線 A/B、編號圓盤＋招牌＋烘焙建築/設施，`Assets/board/board_blender_map.glb`）；格台/格位高亮；棋子（24 角色 GLB，若無骨架則程序式彈跳/傾身/移動動畫；有 AnimationPlayer 時播放 ual_Idle/ual_Walk/ual_Run/ual_DiceThrow/ual_Victory/ual_Defeat/ual_Special）；地產建築模型（level 0–3 與六區風格；Placeholder 需美觀、有主色與清楚造型）；所有者旗幟可上色；六區地塊建築（烘焙於整圖，升級時以 `Assets/buildings/house_lvN.glb` 於原 plot 替換，不與烘焙建築重疊）；設施（機場飛機飛行、銀行、醫院、監獄、荒島、商人、稅務、休息站、起點拱門）；3D 骰子（滾動/結果顯示）；鏡頭（滑鼠右鍵/中鍵旋轉、滾輪縮放、平滑跟隨目前玩家/聚焦落點、主選單展示鏡頭、重置）；環境光/霧/背景不依賴外部下載素材；Forward Plus 設定。
 - 本地化：`Localization` autoload 或靜態單例（`Scripts/presentation/localization.gd`）：`tr_key(key, args={}) -> String`，支援 `{placeholder}` 插值；語言 `zh_TW`（預設）、`en`、`ja`；`Localization/zh_TW.json`、`en.json`、`ja.json` 必須包含所有 Data key、事件/錯誤/UI key；缺 key fallback（顯示 key 或 en 並 `push_warning` 一次）。切換語言即時更新整個 UI（重新套用所有文字）。
 - 音效可選（無授權素材則用程序音或無音效；不得引入授權不明音檔）；設定音量控制存在與否需在報告說明。
 - 效能：board 匯入使用共用材質、限制多餘光源（≤3 個 Directional/Omni + 環境光），避免每幀重建節點/材質；UI 用 Theme 統一。遊戲執行中 recording FPS / draw calls（`Tools/benchmark.gd` 或內建 `--benchmark`）寫入 `artifacts/screens/` 與報告。

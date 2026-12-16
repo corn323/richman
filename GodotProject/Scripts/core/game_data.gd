@@ -8,7 +8,7 @@ var board_by_index: Dictionary = {}
 var district_tiles: Dictionary = {}
 var districts: Array = []
 var airport_destinations: Array = []
-var facility_tile_indices: Array = [5, 8, 14, 21, 29]
+var facility_tile_indices: Array = []
 var property_tile_indices: Array = []
 var properties: Dictionary = {}
 var characters: Dictionary = {}
@@ -52,6 +52,10 @@ func _build(board_in: Variant, properties_in: Variant, characters_in: Variant, i
 		airport_destinations = (config["airport_destinations"] as Array).duplicate()
 	if config.has("facility_tiles"):
 		facility_tile_indices = (config["facility_tiles"] as Array).duplicate()
+	else:
+		for t in board:
+			if t is Dictionary and str(t.get("type", "")) in ["airport", "bank", "hospital", "merchant", "rest"]:
+				facility_tile_indices.append(int(t.get("index", -1)))
 
 	var props_arr: Array = []
 	if properties_in is Dictionary and properties_in.get("properties", null) is Array:
@@ -126,23 +130,40 @@ func validate() -> Array:
 	for k in _CONFIG_KEYS:
 		if not config.has(k):
 			errs.append("config_missing:" + k)
-	# board
-	if board.size() != 32:
-		errs.append("board_tile_count:%d" % board.size())
+	# board (directed graph: every tile has >=1 next edge; forks have 2. No dead ends,
+	# every tile reachable from start and able to return to start.)
+	var n_tiles := board.size()
+	if n_tiles < 8:
+		errs.append("board_tile_count:%d" % n_tiles)
 	var seen_idx := {}
 	for t in board:
 		if not (t is Dictionary):
 			errs.append("board_tile_not_dict")
 			continue
 		var idx := int(t.get("index", -999))
-		if idx < 0 or idx > 31:
+		if idx < 0 or idx >= n_tiles:
 			errs.append("board_tile_index_range:%d" % idx)
 		if seen_idx.has(idx):
 			errs.append("board_tile_index_dup:%d" % idx)
 		seen_idx[idx] = true
-	for i in range(32):
+		var nx = t.get("next", null)
+		if not (nx is Array) or (nx as Array).is_empty():
+			errs.append("board_tile_no_next:%d" % idx)
+		else:
+			for nv in (nx as Array):
+				if int(nv) < 0 or int(nv) >= n_tiles or int(nv) == idx:
+					errs.append("board_tile_next_invalid:%d->%s" % [idx, str(nv)])
+	for i in range(n_tiles):
 		if not seen_idx.has(i):
 			errs.append("board_tile_missing:%d" % i)
+	if seen_idx.size() == n_tiles and n_tiles > 0:
+		var fwd := _reachable_from(0, false)
+		var rev := _reachable_from(0, true)
+		for i in range(n_tiles):
+			if not fwd.has(i):
+				errs.append("board_graph_unreachable_from_start:%d" % i)
+			if not rev.has(i):
+				errs.append("board_graph_cannot_return_start:%d" % i)
 	if districts.size() != 6:
 		errs.append("district_count:%d" % districts.size())
 	for dist in districts:
@@ -150,20 +171,27 @@ func validate() -> Array:
 			errs.append("district_not_dict")
 			continue
 		var tiles: Array = dist.get("tiles", [])
-		if tiles.size() != 3:
+		if tiles.size() < 3 or tiles.size() > 8:
 			errs.append("district_tiles:%s=%d" % [str(dist.get("id", "")), tiles.size()])
 		for ti in tiles:
 			var tile: Dictionary = board_by_index.get(int(ti), {})
 			if str(tile.get("district", "")) != str(dist.get("id", "")):
 				errs.append("district_tile_mismatch:%s@%d" % [str(dist.get("id", "")), int(ti)])
-	var airport_ints: Array = []
+	if airport_destinations.is_empty():
+		errs.append("airport_destinations_invalid:empty")
+	var airport_seen := {}
 	for a in airport_destinations:
-		airport_ints.append(int(a))
-	if airport_ints != [1, 6, 10, 15, 20, 25]:
-		errs.append("airport_destinations_invalid:%s" % str(airport_destinations))
-	# properties + formulas
-	if properties.size() != 18:
-		errs.append("property_count:%d" % properties.size())
+		var ai := int(a)
+		if ai < 0 or ai >= n_tiles or airport_seen.has(ai):
+			errs.append("airport_destinations_invalid:%s" % str(airport_destinations))
+		airport_seen[ai] = true
+	# properties + formulas (count must match the board's property tiles)
+	var prop_tile_count := 0
+	for t in board:
+		if t is Dictionary and str(t.get("type", "")) == "property":
+			prop_tile_count += 1
+	if properties.size() != prop_tile_count:
+		errs.append("property_count:%d!=%d" % [properties.size(), prop_tile_count])
 	for pid in properties.keys():
 		var p: Dictionary = properties[pid]
 		var price := int(p.get("price", 0))
@@ -247,6 +275,31 @@ func validate() -> Array:
 			if gi != "random" and not items.has(gi):
 				errs.append("card_gain_item_unknown:%s:%s" % [str(cid3), gi])
 	return errs
+
+
+func _reachable_from(start: int, reverse: bool) -> Dictionary:
+	# BFS over board next-edges (reverse=true walks edges backwards).
+	var seen := {start: true}
+	var queue: Array = [start]
+	while not queue.is_empty():
+		var cur := int(queue.pop_front())
+		var neigh: Array = []
+		if reverse:
+			for t in board:
+				if t is Dictionary:
+					for nv in (t.get("next", []) as Array):
+						if int(nv) == cur:
+							neigh.append(int(t.get("index", -1)))
+							break
+		else:
+			var tile: Dictionary = board_by_index.get(cur, {})
+			for nv in (tile.get("next", []) as Array):
+				neigh.append(int(nv))
+		for nb in neigh:
+			if not seen.has(nb):
+				seen[nb] = true
+				queue.append(nb)
+	return seen
 
 
 func has_character(cid: String) -> bool:

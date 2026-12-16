@@ -12,6 +12,10 @@
 | 程序化佔位模型（棋盤底座、廣場、地標、骰子、飛機、裝飾等） | `Scripts/visual/mesh_factory.gd`、`board_view.gd` | 本專案程式生成 | 原創 | 可 | manifest 中標 `placeholder: true`，與 MuseBot 正式素材區分 |
 | 舊版角色概念圖等（已自正式根目錄移除） | Git 歷史／`backup/pre-gdscript-remake` 分支 | AI 生圖（專案擁有者生成）與舊 Unity 專案資產 | 生成工具條款未補登 | 待確認 | 不再參與正式遊戲；如需重新使用須先補登授權 |
 
+| Blender 整圖（48 格分岔島嶼） | `GodotProject/Assets/board/board_blender_map.glb` | MuseBot `richman-blender-map`（Blender 程序化建模，`musebot/tools/build_blender_map.py` 可重建） | 原創程序化模型；招牌字體 Noto Sans CJK（SIL OFL） | 可（據交付說明） | 含地形頂點色材質（BoardView 載入時啟用 vertex_color_as_albedo）；磁碟招牌文字為烘焙中文（en/ja 僅 UI 面板本地化） |
+| 設施獨立 GLB ×7（bank/hospital/prison/merchant/island/airport/rest） | `GodotProject/Assets/facilities/bld_fac_*.glb` | MuseBot `richman-blender-map`（自整圖烘焙物件獨立匯出） | 同上（原創程序化） | 可 | 已烘焙於整圖，獨立檔保留備用、不另行實例化（避免與烘焙設施重疊） |
+| 房屋三階 GLB ×3 | `GodotProject/Assets/buildings/house_lv1/2/3.glb` | MuseBot `richman-blender-map`（各 tier 代表建築獨立匯出） | 同上 | 可 | 升級時於烘焙 plot 位置以 0.6 倍替換烘焙建築（見 BoardView） |
+
 ## 待辦
 
 - [ ] 若未來引入 Poly Haven／Sketchfab／Poly Pizza 或其他生成資產，匯入當下即在本表登記，含作者、授權證別與 CC-BY 署名要求。

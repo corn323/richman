@@ -1,8 +1,11 @@
 class_name BoardView
 extends Node3D
-## The 3D toy-city board: 32 tile slabs, 6 district landmarks, facilities,
-## buildable property lots, 24-character pawns, 3D dice and the airport plane.
-## Pure presentation: it only reads Core state (or static Data for the menu).
+## The 3D toy-city board. Primary display is the Blender whole-map GLB
+## (Assets/board/board_blender_map.glb, origin = map origin; numbered discs,
+## signs, baked houses/facilities) with pawns placed from board data
+## positions + per-tile stand_offsets. The procedural 32-tile layout remains
+## only as a fallback if the GLB is missing. Pure presentation: it only
+## reads Core state (or static Data for the menu).
 
 signal tile_selected(index: int)
 
@@ -10,6 +13,8 @@ const TILE_SPACING := 2.0
 const SLAB_TOP := 0.30
 const BOARD_ASSET_SCALE := 1.45
 const CARD_ASSET_SCALE := 1.32
+const MAP_GLB_PATH := "res://Assets/board/board_blender_map.glb"
+const HOUSE_OVERLAY_SCALE := 0.6
 const PLAYER_COLORS: Array[Color] = [Color("#e8634a"), Color("#2f8fd8"), Color("#4fa65b"), Color("#8b5fbf")]
 const PAWN_OFFSETS: Array[Vector3] = [Vector3(-0.34, 0, -0.3), Vector3(0.34, 0, -0.3),
 	Vector3(-0.34, 0, 0.3), Vector3(0.34, 0, 0.3)]
@@ -35,16 +40,26 @@ var _fx_root: Node3D
 var _district_labels: Array = []
 var showcase_mode := false
 var _last_player_positions: Dictionary = {}
+var _using_map_glb := false
+var _map_root: Node3D
+var _baked_houses: Dictionary = {}
+var _plot_captured: Dictionary = {}
+var _tile_sides: Array[Vector3] = []
+var _house_scenes: Dictionary = {}
 
 # ------------------------------------------------------------------- build
 func build(data = null) -> void:
 	name = "BoardView"
 	_load_layout(data)
-	_build_ground()
-	_build_base()
-	_build_tiles()
-	_build_plaza()
-	_build_decorations()
+	_using_map_glb = _build_map_glb()
+	if _using_map_glb:
+		_build_map_markers()
+	else:
+		_build_ground()
+		_build_base()
+		_build_tiles()
+		_build_plaza()
+		_build_decorations()
 	_build_dice()
 	_build_plane()
 	_pawn_root = Node3D.new()
@@ -54,12 +69,14 @@ func build(data = null) -> void:
 	_fx_root.name = "FX"
 	add_child(_fx_root)
 	_selection_ring = MeshFactory.selection_ring(Color("#e8b53a"))
+	_selection_ring.scale = Vector3(1.7, 1.0, 1.7)
 	add_child(_selection_ring)
 	_current_ring = MeshFactory.selection_ring(Color("#ffffff"))
+	_current_ring.scale = Vector3(1.7, 1.0, 1.7)
 	add_child(_current_ring)
 
 func is_built() -> bool:
-	return not _tiles.is_empty()
+	return not tile_positions.is_empty()
 
 func _load_layout(data) -> void:
 	tile_defs.clear()
@@ -84,9 +101,14 @@ func _load_layout(data) -> void:
 		district_defs[str(d.get("id", ""))] = d
 	board.sort_custom(func(a, b): return int(a.get("index", 0)) < int(b.get("index", 0)))
 	for t in board:
-		var col := int(t.get("col", 0))
-		var row := int(t.get("row", 0))
-		var pos := Vector3((col - 4) * TILE_SPACING, 0, (row - 4) * TILE_SPACING)
+		var pos: Vector3
+		var p = t.get("position", null)
+		if p is Array and (p as Array).size() >= 3:
+			pos = Vector3(float(p[0]), float(p[1]), float(p[2]))
+		else:
+			var col := int(t.get("col", 0))
+			var row := int(t.get("row", 0))
+			pos = Vector3((col - 4) * TILE_SPACING, 0, (row - 4) * TILE_SPACING)
 		tile_defs.append(t)
 		tile_positions.append(pos)
 
@@ -122,6 +144,185 @@ func _default_layout() -> Array:
 		out.append({"index": i, "type": types[i], "col": coords[i].x, "row": coords[i].y,
 			"district": district_by_index.get(i, ""), "property_id": str(i) if district_by_index.has(i) else ""})
 	return out
+
+func _tile_nexts(idx: int) -> Array:
+	var out: Array = []
+	if idx < 0 or idx >= tile_defs.size():
+		return out
+	for v in (tile_defs[idx].get("next", []) as Array):
+		out.append(int(v))
+	if out.is_empty() and tile_positions.size() > 1:
+		out.append((idx + 1) % tile_positions.size())
+	return out
+
+
+func _stand_pos(tile_index: int, slot: int) -> Vector3:
+	var base: Vector3 = tile_positions[tile_index] if tile_index >= 0 and tile_index < tile_positions.size() else Vector3.ZERO
+	var offs = tile_defs[tile_index].get("stand_offsets", null) if tile_index >= 0 and tile_index < tile_defs.size() else null
+	var lift := 0.18 if _using_map_glb else 0.0
+	if offs is Array and not (offs as Array).is_empty():
+		var o: Array = (offs as Array)[slot % (offs as Array).size()] as Array
+		if o.size() >= 2:
+			return base + Vector3(float(o[0]), lift, float(o[1]))
+	return base + PAWN_OFFSETS[slot % PAWN_OFFSETS.size()] + Vector3(0, lift, 0)
+
+
+func _compute_side(idx: int) -> Vector3:
+	# Mirror of the delivery build script's side_for scoring (prefer the plot
+	# side farther from other tiles); used for markers and fallback plots.
+	var p: Vector3 = tile_positions[idx]
+	var nexts := _tile_nexts(idx)
+	var nxt: Vector3 = tile_positions[int(nexts[0])] if not nexts.is_empty() else p + Vector3(1, 0, 0)
+	var tan := (nxt - p)
+	tan.y = 0.0
+	if tan.length() < 0.001:
+		tan = Vector3(1, 0, 0)
+	tan = tan.normalized()
+	var cands: Array[Vector3] = [Vector3(-tan.z, 0, tan.x), Vector3(tan.z, 0, -tan.x)]
+	var best: Vector3 = cands[0]
+	var best_score := -1.0e9
+	for s in cands:
+		var q: Vector3 = p + s * 4.2
+		var dmin := 1.0e9
+		for j in tile_positions.size():
+			if j != idx:
+				dmin = minf(dmin, q.distance_to(tile_positions[j]))
+		var score := dmin - 0.10 * Vector2(q.x, q.z).length()
+		if score > best_score:
+			best_score = score
+			best = s
+	return best
+
+
+func _build_map_glb() -> bool:
+	if not ResourceLoader.exists(MAP_GLB_PATH):
+		return false
+	var scene := load(MAP_GLB_PATH) as PackedScene
+	if scene == null:
+		return false
+	_map_root = scene.instantiate() as Node3D
+	_map_root.name = "BlenderMap"
+	add_child(_map_root)
+	_enable_vertex_colors(_map_root)
+	_baked_houses.clear()
+	var stack: Array = [_map_root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var nm := str(n.name)
+		if nm.begins_with("house_"):
+			var parts := nm.split("_")
+			if parts.size() >= 2:
+				var idx := int(parts[1])
+				_baked_houses[idx] = n
+				(n as Node3D).visible = true
+		elif nm.begins_with("pawn_"):
+			(n as Node3D).visible = false
+		for c in n.get_children():
+			stack.append(c)
+	return true
+
+
+func _enable_vertex_colors(root: Node) -> void:
+	# The delivery GLB paints some materials (notably terrain_mat) purely via
+	# COLOR_0 vertex colors with a white base color; Godot's importer does not
+	# enable vertex-color-as-albedo for them, which renders terrain white.
+	# Enable it only where the material is (near-)white and COLOR_0 exists.
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if mi.mesh != null:
+				for s in mi.mesh.get_surface_count():
+					var m = mi.mesh.surface_get_material(s)
+					var sm := m as StandardMaterial3D
+					if sm == null:
+						continue
+					var ac := sm.albedo_color
+					if ac.r < 0.95 or ac.g < 0.95 or ac.b < 0.95:
+						continue
+					var arrays := mi.mesh.surface_get_arrays(s)
+					if arrays.size() > Mesh.ARRAY_COLOR and arrays[Mesh.ARRAY_COLOR] != null:
+						var dup := sm.duplicate() as StandardMaterial3D
+						dup.vertex_color_use_as_albedo = true
+						mi.set_surface_override_material(s, dup)
+		for c in n.get_children():
+			stack.append(c)
+
+
+func _build_map_markers() -> void:
+	_tiles.clear()
+	_tile_accents.clear()
+	_tile_sides.clear()
+	for i in tile_defs.size():
+		var def := tile_defs[i]
+		_tile_accents.append(_tile_accent(def))
+		_tile_sides.append(_compute_side(i))
+	for i in tile_defs.size():
+		var def2 := tile_defs[i]
+		if str(def2.get("type", "")) != "property":
+			continue
+		var side: Vector3 = _tile_sides[i]
+		var base: Vector3 = tile_positions[i]
+		var holder := Node3D.new()
+		holder.name = "BuildingHolder"
+		holder.position = base + side * 4.15 + Vector3(0, 0.22, 0)
+		holder.rotation.y = atan2(-side.x, -side.z)
+		add_child(holder)
+		_buildings[i] = holder
+		var accent: Color = _tile_accents[i]
+		var flag := MeshFactory.owner_flag(Color("#9aa8b5"))
+		flag.position = base + side * 1.7 + Vector3(0, 0.15, 0)
+		add_child(flag)
+		_flags[i] = flag
+		var pips := MeshFactory.level_pips(0, accent)
+		pips.position = base + side * 1.7 + Vector3(0, 0.15, 0) + Vector3(-side.z, 0, side.x) * 1.1
+		add_child(pips)
+		_pips[i] = pips
+		var mort := MeshFactory.mortgage_sign()
+		mort.position = base - side * 1.7 + Vector3(0, 0.15, 0)
+		mort.visible = false
+		add_child(mort)
+		_mortgages[i] = mort
+		_tiles.append(holder)
+
+
+func _capture_plot(idx: int) -> void:
+	if _plot_captured.has(idx) or not _baked_houses.has(idx):
+		return
+	var baked := _baked_houses[idx] as Node3D
+	if baked == null or not is_instance_valid(baked):
+		return
+	_plot_captured[idx] = true
+	var holder: Node3D = _buildings.get(idx)
+	if holder == null:
+		return
+	var gt := baked.global_transform
+	if is_inside_tree():
+		var local := global_transform.affine_inverse() * gt
+		holder.position = local.origin
+		holder.rotation = local.basis.get_euler()
+	else:
+		holder.position = gt.origin
+		holder.rotation = gt.basis.get_euler()
+	holder.scale = Vector3.ONE
+
+
+func _house_overlay(level: int) -> Node3D:
+	var path := "res://Assets/buildings/house_lv%d.glb" % clampi(level, 1, 3)
+	var scene: PackedScene = null
+	if _house_scenes.has(path):
+		scene = _house_scenes[path] as PackedScene
+	elif ResourceLoader.exists(path):
+		scene = load(path) as PackedScene
+		_house_scenes[path] = scene
+	if scene == null:
+		return null
+	var inst := scene.instantiate() as Node3D
+	inst.scale = Vector3(HOUSE_OVERLAY_SCALE, HOUSE_OVERLAY_SCALE, HOUSE_OVERLAY_SCALE)
+	inst.position = Vector3(0, 0.13, 0)
+	return inst
+
 
 func _build_ground() -> void:
 	var ground := MeshInstance3D.new()
@@ -312,7 +513,7 @@ func setup_pawns(player_count: int, character_ids: Array, data = null) -> void:
 		var pawn := PawnView.new()
 		_pawn_root.add_child(pawn)
 		pawn.setup(i, asset, PLAYER_COLORS[i % PLAYER_COLORS.size()])
-		pawn.position = tile_positions[0] + PAWN_OFFSETS[i % PAWN_OFFSETS.size()] + Vector3(0, SLAB_TOP, 0)
+		pawn.position = _stand_pos(0, i) + (Vector3(0, SLAB_TOP, 0) if not _using_map_glb else Vector3.ZERO)
 		_pawns.append(pawn)
 	showcase_mode = false
 
@@ -346,7 +547,7 @@ func set_preview_character(cid: String, data = null) -> void:
 	_preview_pawn = PawnView.new()
 	_pawn_root.add_child(_preview_pawn)
 	_preview_pawn.setup(9, asset, Color("#e8b53a"))
-	_preview_pawn.position = tile_positions[0] + Vector3(0, SLAB_TOP, 0)
+	_preview_pawn.position = _stand_pos(0, 0) + (Vector3(0, SLAB_TOP, 0) if not _using_map_glb else Vector3.ZERO)
 
 func clear_preview() -> void:
 	if _preview_pawn != null:
@@ -363,17 +564,14 @@ func sync_state(state: Dictionary, data = null) -> void:
 		for p in players:
 			cids.append(str(p.get("character_id", "agent")))
 		setup_pawns(players.size(), cids, data)
-	var occupancy := {}
 	for p in players:
 		var pid := int(p.get("id", 0))
 		var pos := int(p.get("position", 0))
-		if not occupancy.has(pos):
-			occupancy[pos] = 0
-		var slot: int = occupancy[pos]
-		occupancy[pos] = slot + 1
-		if pid < _pawns.size():
+		if pid < _pawns.size() and pos >= 0 and pos < tile_positions.size():
 			var pawn: PawnView = _pawns[pid]
-			var target: Vector3 = tile_positions[pos] + PAWN_OFFSETS[slot % PAWN_OFFSETS.size()] + Vector3(0, SLAB_TOP, 0)
+			var target: Vector3 = _stand_pos(pos, pid)
+			if not _using_map_glb:
+				target += Vector3(0, SLAB_TOP, 0)
 			pawn.position = target
 			var next_dir := _board_direction(pos)
 			pawn.face_towards(next_dir)
@@ -386,7 +584,7 @@ func sync_state(state: Dictionary, data = null) -> void:
 	if players.size() > 0 and cur < players.size():
 		var cpos := int(players[cur].get("position", 0))
 		_current_ring.visible = true
-		_current_ring.position = tile_positions[cpos] + Vector3(0, SLAB_TOP + 0.01, 0)
+		_current_ring.position = tile_positions[cpos] + Vector3(0, (0.20 if _using_map_glb else SLAB_TOP + 0.01), 0)
 	# properties
 	var props: Dictionary = state.get("properties", {})
 	for key in props.keys():
@@ -400,11 +598,14 @@ func sync_state(state: Dictionary, data = null) -> void:
 		_selection_ring.visible = false
 
 func _board_direction(index: int) -> Vector3:
-	var next := (index + 1) % tile_positions.size()
-	if tile_positions.size() < 2:
+	if tile_positions.size() < 2 or index < 0 or index >= tile_positions.size():
 		return Vector3(0, 0, -1)
+	var nexts := _tile_nexts(index)
+	var next := int(nexts[0]) if not nexts.is_empty() else (index + 1) % tile_positions.size()
 	var d := tile_positions[next] - tile_positions[index]
 	d.y = 0
+	if d.length() < 0.001:
+		return Vector3(0, 0, -1)
 	return d.normalized()
 
 func _update_property_visual(tile_index: int, pd: Dictionary, players: Array) -> void:
@@ -412,20 +613,30 @@ func _update_property_visual(tile_index: int, pd: Dictionary, players: Array) ->
 		return
 	var level := int(pd.get("level", 0))
 	var holder: Node3D = _buildings[tile_index]
+	# Baked whole-map house is scenery at Lv0; from Lv1 the dynamic overlay
+	# house replaces it at the exact baked plot transform (no overlap).
+	if _using_map_glb:
+		_capture_plot(tile_index)
+		var baked = _baked_houses.get(tile_index)
+		if baked != null and is_instance_valid(baked):
+			(baked as Node3D).visible = level == 0
 	if int(holder.get_meta("level", -1)) != level:
 		holder.set_meta("level", level)
 		for c in holder.get_children():
 			c.queue_free()
 		if level > 0:
-			var owner_id := int(pd.get("owner_id", -1))
-			var accent := _tile_accents[tile_index] if tile_index < _tile_accents.size() else Color("#8b5fbf")
-			var district := str(tile_defs[tile_index].get("district", ""))
+			var accent2 := _tile_accents[tile_index] if tile_index < _tile_accents.size() else Color("#8b5fbf")
+			var district2 := str(tile_defs[tile_index].get("district", ""))
 			var lv := clampi(level, 1, 3)
-			var b := MeshFactory.glb_asset("house_lv%d_%s" % [lv, _house_variant(district)], BOARD_ASSET_SCALE)
+			var b: Node3D = null
+			if _using_map_glb:
+				b = _house_overlay(lv)
+			if b == null and not _using_map_glb:
+				b = MeshFactory.glb_asset("house_lv%d_%s" % [lv, _house_variant(district2)], BOARD_ASSET_SCALE)
+				if b == null:
+					b = MeshFactory.glb_asset("house_lv%d" % lv, BOARD_ASSET_SCALE)
 			if b == null:
-				b = MeshFactory.glb_asset("house_lv%d" % lv, BOARD_ASSET_SCALE)
-			if b == null:
-				b = MeshFactory.building(level, accent, district)
+				b = MeshFactory.building(level, accent2, district2)
 			holder.add_child(b)
 	var owner_id := int(pd.get("owner_id", -1))
 	var flag: Node3D = _flags.get(tile_index)
@@ -461,7 +672,7 @@ func select_tile(index: int) -> void:
 		return
 	_selection_ring.set_meta("selected", true)
 	_selection_ring.visible = true
-	_selection_ring.position = tile_positions[index] + Vector3(0, SLAB_TOP + 0.02, 0)
+	_selection_ring.position = tile_positions[index] + Vector3(0, (0.22 if _using_map_glb else SLAB_TOP + 0.02), 0)
 	tile_selected.emit(index)
 
 func clear_selection() -> void:
@@ -470,7 +681,7 @@ func clear_selection() -> void:
 
 func tile_at_world(point: Vector3) -> int:
 	var best := -1
-	var best_d := 1.15
+	var best_d := 2.8 if _using_map_glb else 1.15
 	for i in tile_positions.size():
 		var d := Vector2(point.x - tile_positions[i].x, point.z - tile_positions[i].z).length()
 		if d < best_d:
@@ -488,20 +699,27 @@ func hop_pawn(player_id: int, to_index: int, duration := 0.28) -> void:
 	var pawn := pawn_at(player_id)
 	if pawn == null:
 		return
-	var target: Vector3 = tile_positions[to_index] + PAWN_OFFSETS[player_id % PAWN_OFFSETS.size()] + Vector3(0, SLAB_TOP, 0)
-	pawn.hop_to(target, duration)
-	await get_tree().create_timer(duration).timeout
+	var target: Vector3 = _stand_pos(to_index, player_id)
+	if not _using_map_glb:
+		target += Vector3(0, SLAB_TOP, 0)
+	var dist := pawn.position.distance_to(target)
+	var dur := clampf(maxf(duration, dist * 0.085), 0.28, 0.75)
+	pawn.hop_to(target, dur)
+	await get_tree().create_timer(dur).timeout
 
 func teleport_pawn(player_id: int, to_index: int, duration := 0.6) -> void:
 	var pawn := pawn_at(player_id)
 	if pawn == null:
 		return
 	var from := pawn.position
-	var target: Vector3 = tile_positions[to_index] + PAWN_OFFSETS[player_id % PAWN_OFFSETS.size()] + Vector3(0, SLAB_TOP, 0)
+	var target: Vector3 = _stand_pos(to_index, player_id)
+	if not _using_map_glb:
+		target += Vector3(0, SLAB_TOP, 0)
+	var arc_h := maxf(2.4, from.distance_to(target) * 0.18)
 	var tw := create_tween()
 	tw.tween_method(func(t: float) -> void:
 		var p := from.lerp(target, t)
-		p.y += sin(t * PI) * 2.4
+		p.y += sin(t * PI) * arc_h
 		pawn.position = p
 		pawn.rotation.y = t * TAU
 	, 0.0, 1.0, duration)
@@ -531,7 +749,7 @@ func burst_confetti(world_pos: Vector3, color: Color, count := 18) -> void:
 		tw.parallel().tween_property(bit, "scale", Vector3.ZERO, 0.9)
 		tw.tween_callback(bit.queue_free)
 
-func roll_dice(a: int, b: int, duration := 0.9) -> void:
+func roll_dice(a: int, b: int, duration := 0.9, at_pos := Vector3(0, 1.0, 0)) -> void:
 	for i in _dice.size():
 		_dice[i].visible = true
 	var tw := create_tween()
@@ -545,11 +763,11 @@ func roll_dice(a: int, b: int, duration := 0.9) -> void:
 		var start_q := start.get_rotation_quaternion()
 		var target_q := target.get_rotation_quaternion()
 		die.basis = start
-		die.position = Vector3(-1.2 + i * 2.4, 3.2, 1.2)
+		die.position = at_pos + Vector3(-1.2 + i * 2.4, 2.6, 1.2)
 		tw.tween_method(func(t: float) -> void:
 			die.basis = Basis(start_q.slerp(target_q, ease(t, 0.45)))
 		, 0.0, 1.0, duration)
-		tw.tween_property(die, "position:y", 0.45, duration * 0.8).set_trans(Tween.TRANS_BOUNCE)
+		tw.tween_property(die, "position:y", at_pos.y + 0.45, duration * 0.8).set_trans(Tween.TRANS_BOUNCE)
 	await get_tree().create_timer(duration + 0.05).timeout
 
 func hide_dice() -> void:
@@ -563,7 +781,7 @@ func fly_plane(from_index: int, to_index: int, duration := 1.2) -> void:
 	var to := tile_positions[to_index] + Vector3(0, 2.2, 0)
 	_plane.visible = true
 	_plane.position = from
-	var mid := from.lerp(to, 0.5) + Vector3(0, 4.0, 0)
+	var mid := from.lerp(to, 0.5) + Vector3(0, maxf(4.0, from.distance_to(to) * 0.16), 0)
 	var tw := create_tween()
 	tw.tween_method(func(t: float) -> void:
 		var p := _quad_bezier(from, mid, to, t)
@@ -588,10 +806,10 @@ func show_menu_showcase(data = null) -> void:
 	var chars := ["agent", "chef", "pilot", "magician"]
 	setup_pawns(chars.size(), chars, data)
 	for i in _pawns.size():
-		var tile: int = [0, 5, 14, 24][i]
-		_pawns[i].position = tile_positions[tile] + PAWN_OFFSETS[i] + Vector3(0, SLAB_TOP, 0)
+		var tile: int = [0, 17, 36, 44][i]
+		_pawns[i].position = _stand_pos(tile, i) + (Vector3(0, SLAB_TOP, 0) if not _using_map_glb else Vector3.ZERO)
 		_pawns[i].face_towards(_board_direction(tile))
-	var showcase_tiles: Array[int] = [1, 4, 10, 18, 25]
+	var showcase_tiles: Array[int] = [1, 4, 11, 18, 25]
 	for i in showcase_tiles:
 		_update_property_visual(i, {"level": (i % 3) + 1, "owner_id": i % 4, "mortgaged": false}, [])
 	_current_ring.visible = false

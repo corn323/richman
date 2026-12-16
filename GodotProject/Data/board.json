@@ -3,258 +3,1540 @@
     {
       "index": 0,
       "type": "start",
-      "col": 0,
-      "row": 8,
-      "district": "",
-      "property_id": ""
+      "district": "harbor",
+      "property_id": "",
+      "position": [
+        -34.44,
+        0.25,
+        -10.99
+      ],
+      "next": [
+        1
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 1,
       "type": "property",
-      "col": 1,
-      "row": 8,
       "district": "harbor",
-      "property_id": "1"
+      "property_id": "1",
+      "position": [
+        -32.17,
+        0.39,
+        -15.41
+      ],
+      "next": [
+        2
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 2,
       "type": "property",
-      "col": 2,
-      "row": 8,
       "district": "harbor",
-      "property_id": "2"
+      "property_id": "2",
+      "position": [
+        -25.67,
+        0.43,
+        -17.56
+      ],
+      "next": [
+        3
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 3,
       "type": "chance",
-      "col": 3,
-      "row": 8,
-      "district": "",
-      "property_id": ""
+      "district": "harbor",
+      "property_id": "",
+      "position": [
+        -22.36,
+        0.33,
+        -21.85
+      ],
+      "next": [
+        4
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 4,
       "type": "property",
-      "col": 4,
-      "row": 8,
       "district": "harbor",
-      "property_id": "4"
+      "property_id": "4",
+      "position": [
+        -16.22,
+        0.17,
+        -23.8
+      ],
+      "next": [
+        5
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 5,
-      "type": "airport",
-      "col": 5,
-      "row": 8,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "harbor",
+      "property_id": "5",
+      "position": [
+        -9.45,
+        0.07,
+        -24.12
+      ],
+      "next": [
+        6
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 6,
       "type": "property",
-      "col": 6,
-      "row": 8,
-      "district": "oldtown",
-      "property_id": "6"
+      "district": "harbor",
+      "property_id": "6",
+      "position": [
+        -3.45,
+        0.11,
+        -27.0
+      ],
+      "next": [
+        7
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 7,
       "type": "property",
-      "col": 7,
-      "row": 8,
-      "district": "oldtown",
-      "property_id": "7"
+      "district": "harbor",
+      "property_id": "7",
+      "position": [
+        3.25,
+        0.25,
+        -25.46
+      ],
+      "next": [
+        8
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 8,
-      "type": "bank",
-      "col": 8,
-      "row": 8,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "oldtown",
+      "property_id": "8",
+      "position": [
+        9.64,
+        0.39,
+        -24.62
+      ],
+      "next": [
+        9,
+        36
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 9,
       "type": "property",
-      "col": 8,
-      "row": 7,
       "district": "oldtown",
-      "property_id": "9"
+      "property_id": "9",
+      "position": [
+        16.75,
+        0.42,
+        -24.58
+      ],
+      "next": [
+        10
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 10,
-      "type": "property",
-      "col": 8,
-      "row": 6,
-      "district": "tech",
-      "property_id": "10"
+      "type": "tax",
+      "district": "oldtown",
+      "property_id": "",
+      "position": [
+        20.97,
+        0.32,
+        -20.49
+      ],
+      "next": [
+        11
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 11,
       "type": "property",
-      "col": 8,
-      "row": 5,
-      "district": "tech",
-      "property_id": "11"
+      "district": "oldtown",
+      "property_id": "11",
+      "position": [
+        27.07,
+        0.17,
+        -18.52
+      ],
+      "next": [
+        12
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 12,
-      "type": "destiny",
-      "col": 8,
-      "row": 4,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "oldtown",
+      "property_id": "12",
+      "position": [
+        32.0,
+        0.07,
+        -15.33
+      ],
+      "next": [
+        13
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 13,
       "type": "property",
-      "col": 8,
-      "row": 3,
-      "district": "tech",
-      "property_id": "13"
+      "district": "oldtown",
+      "property_id": "13",
+      "position": [
+        32.89,
+        0.11,
+        -10.49
+      ],
+      "next": [
+        14
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 14,
-      "type": "merchant",
-      "col": 8,
-      "row": 2,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "oldtown",
+      "property_id": "14",
+      "position": [
+        37.87,
+        0.26,
+        -6.94
+      ],
+      "next": [
+        15
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 15,
       "type": "property",
-      "col": 8,
-      "row": 1,
       "district": "arts",
-      "property_id": "15"
+      "property_id": "15",
+      "position": [
+        37.95,
+        0.39,
+        -2.27
+      ],
+      "next": [
+        16
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 16,
-      "type": "jail",
-      "col": 8,
-      "row": 0,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "arts",
+      "property_id": "16",
+      "position": [
+        36.52,
+        0.42,
+        2.19
+      ],
+      "next": [
+        17
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 17,
-      "type": "property",
-      "col": 7,
-      "row": 0,
+      "type": "airport",
       "district": "arts",
-      "property_id": "17"
+      "property_id": "",
+      "position": [
+        38.33,
+        0.32,
+        7.03
+      ],
+      "next": [
+        18
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 18,
       "type": "property",
-      "col": 6,
-      "row": 0,
       "district": "arts",
-      "property_id": "18"
+      "property_id": "18",
+      "position": [
+        33.62,
+        0.16,
+        10.73
+      ],
+      "next": [
+        19
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 19,
-      "type": "chance",
-      "col": 5,
-      "row": 0,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "arts",
+      "property_id": "19",
+      "position": [
+        30.74,
+        0.07,
+        14.73
+      ],
+      "next": [
+        20
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 20,
       "type": "property",
-      "col": 4,
-      "row": 0,
-      "district": "green",
-      "property_id": "20"
+      "district": "arts",
+      "property_id": "20",
+      "position": [
+        27.96,
+        0.11,
+        19.13
+      ],
+      "next": [
+        21
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 21,
-      "type": "hospital",
-      "col": 3,
-      "row": 0,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "arts",
+      "property_id": "21",
+      "position": [
+        20.89,
+        0.26,
+        20.41
+      ],
+      "next": [
+        22
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 22,
-      "type": "property",
-      "col": 2,
-      "row": 0,
-      "district": "green",
-      "property_id": "22"
+      "type": "destiny",
+      "district": "arts",
+      "property_id": "",
+      "position": [
+        16.3,
+        0.4,
+        23.91
+      ],
+      "next": [
+        23
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 23,
       "type": "property",
-      "col": 1,
-      "row": 0,
-      "district": "green",
-      "property_id": "23"
+      "district": "skyline",
+      "property_id": "23",
+      "position": [
+        10.05,
+        0.42,
+        25.66
+      ],
+      "next": [
+        24
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 24,
-      "type": "island",
-      "col": 0,
-      "row": 0,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "skyline",
+      "property_id": "24",
+      "position": [
+        3.17,
+        0.32,
+        24.76
+      ],
+      "next": [
+        25
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 25,
       "type": "property",
-      "col": 0,
-      "row": 1,
       "district": "skyline",
-      "property_id": "25"
+      "property_id": "25",
+      "position": [
+        -3.43,
+        0.16,
+        26.85
+      ],
+      "next": [
+        26
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 26,
       "type": "property",
-      "col": 0,
-      "row": 2,
       "district": "skyline",
-      "property_id": "26"
+      "property_id": "26",
+      "position": [
+        -9.79,
+        0.07,
+        24.99
+      ],
+      "next": [
+        27,
+        42
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 27,
-      "type": "tax",
-      "col": 0,
-      "row": 3,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "skyline",
+      "property_id": "27",
+      "position": [
+        -15.58,
+        0.12,
+        22.86
+      ],
+      "next": [
+        28
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 28,
       "type": "property",
-      "col": 0,
-      "row": 4,
       "district": "skyline",
-      "property_id": "28"
+      "property_id": "28",
+      "position": [
+        -22.78,
+        0.26,
+        22.26
+      ],
+      "next": [
+        29
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 29,
-      "type": "rest",
-      "col": 0,
-      "row": 5,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "tech",
+      "property_id": "29",
+      "position": [
+        -26.07,
+        0.4,
+        17.84
+      ],
+      "next": [
+        30
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 30,
-      "type": "chance",
-      "col": 0,
-      "row": 6,
-      "district": "",
-      "property_id": ""
+      "type": "rest",
+      "district": "tech",
+      "property_id": "",
+      "position": [
+        -30.97,
+        0.42,
+        14.84
+      ],
+      "next": [
+        31
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     },
     {
       "index": 31,
-      "type": "destiny",
-      "col": 0,
-      "row": 7,
-      "district": "",
-      "property_id": ""
+      "type": "property",
+      "district": "tech",
+      "property_id": "31",
+      "position": [
+        -35.71,
+        0.32,
+        11.39
+      ],
+      "next": [
+        32
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 32,
+      "type": "property",
+      "district": "tech",
+      "property_id": "32",
+      "position": [
+        -35.1,
+        0.16,
+        6.43
+      ],
+      "next": [
+        33
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 33,
+      "type": "property",
+      "district": "green",
+      "property_id": "33",
+      "position": [
+        -38.67,
+        0.07,
+        2.32
+      ],
+      "next": [
+        34
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 34,
+      "type": "property",
+      "district": "green",
+      "property_id": "34",
+      "position": [
+        -38.42,
+        0.12,
+        -2.3
+      ],
+      "next": [
+        35
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 35,
+      "type": "property",
+      "district": "green",
+      "property_id": "35",
+      "position": [
+        -35.18,
+        0.27,
+        -6.45
+      ],
+      "next": [
+        0
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 36,
+      "type": "bank",
+      "district": "tech",
+      "property_id": "",
+      "position": [
+        10.33,
+        0.15,
+        -18.85
+      ],
+      "next": [
+        37
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 37,
+      "type": "property",
+      "district": "tech",
+      "property_id": "37",
+      "position": [
+        12.16,
+        0.2,
+        -13.5
+      ],
+      "next": [
+        38
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 38,
+      "type": "property",
+      "district": "tech",
+      "property_id": "38",
+      "position": [
+        15.12,
+        0.34,
+        -8.56
+      ],
+      "next": [
+        39
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 39,
+      "type": "hospital",
+      "district": "tech",
+      "property_id": "",
+      "position": [
+        19.22,
+        0.44,
+        -4.04
+      ],
+      "next": [
+        40
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 40,
+      "type": "property",
+      "district": "tech",
+      "property_id": "40",
+      "position": [
+        24.46,
+        0.41,
+        0.07
+      ],
+      "next": [
+        41
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 41,
+      "type": "property",
+      "district": "green",
+      "property_id": "41",
+      "position": [
+        30.83,
+        0.28,
+        3.76
+      ],
+      "next": [
+        17
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 42,
+      "type": "merchant",
+      "district": "green",
+      "property_id": "",
+      "position": [
+        -10.33,
+        0.16,
+        18.91
+      ],
+      "next": [
+        43
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 43,
+      "type": "property",
+      "district": "green",
+      "property_id": "43",
+      "position": [
+        -11.87,
+        0.18,
+        13.14
+      ],
+      "next": [
+        44
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 44,
+      "type": "jail",
+      "district": "green",
+      "property_id": "",
+      "position": [
+        -14.4,
+        0.3,
+        7.68
+      ],
+      "next": [
+        45
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 45,
+      "type": "island",
+      "district": "green",
+      "property_id": "",
+      "position": [
+        -17.92,
+        0.43,
+        2.55
+      ],
+      "next": [
+        46
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 46,
+      "type": "airport",
+      "district": "green",
+      "property_id": "",
+      "position": [
+        -22.43,
+        0.44,
+        -2.28
+      ],
+      "next": [
+        47
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
+    },
+    {
+      "index": 47,
+      "type": "chance",
+      "district": "green",
+      "property_id": "",
+      "position": [
+        -27.94,
+        0.32,
+        -6.79
+      ],
+      "next": [
+        0
+      ],
+      "stand_offsets": [
+        [
+          -0.42,
+          -0.42
+        ],
+        [
+          0.42,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.42
+        ],
+        [
+          0.42,
+          0.42
+        ]
+      ]
     }
   ],
   "districts": [
@@ -265,7 +1547,10 @@
       "tiles": [
         1,
         2,
-        4
+        4,
+        5,
+        6,
+        7
       ],
       "entry_tile": 1,
       "landmark_asset_id": "prop_landmark_harbor"
@@ -275,24 +1560,15 @@
       "name_key": "district.oldtown.name",
       "color": "#D9942E",
       "tiles": [
-        6,
-        7,
-        9
-      ],
-      "entry_tile": 6,
-      "landmark_asset_id": "prop_landmark_oldtown"
-    },
-    {
-      "id": "tech",
-      "name_key": "district.tech.name",
-      "color": "#2F8FD8",
-      "tiles": [
-        10,
+        8,
+        9,
         11,
-        13
+        12,
+        13,
+        14
       ],
-      "entry_tile": 10,
-      "landmark_asset_id": "prop_landmark_tech"
+      "entry_tile": 8,
+      "landmark_asset_id": "prop_landmark_oldtown"
     },
     {
       "id": "arts",
@@ -300,43 +1576,66 @@
       "color": "#8B5FBF",
       "tiles": [
         15,
-        17,
-        18
+        16,
+        18,
+        19,
+        20,
+        21
       ],
       "entry_tile": 15,
       "landmark_asset_id": "prop_landmark_arts"
-    },
-    {
-      "id": "green",
-      "name_key": "district.green.name",
-      "color": "#4FA65B",
-      "tiles": [
-        20,
-        22,
-        23
-      ],
-      "entry_tile": 20,
-      "landmark_asset_id": "prop_landmark_green"
     },
     {
       "id": "skyline",
       "name_key": "district.skyline.name",
       "color": "#E8B53A",
       "tiles": [
+        23,
+        24,
         25,
         26,
+        27,
         28
       ],
-      "entry_tile": 25,
+      "entry_tile": 23,
       "landmark_asset_id": "prop_landmark_skyline"
+    },
+    {
+      "id": "tech",
+      "name_key": "district.tech.name",
+      "color": "#2F8FD8",
+      "tiles": [
+        29,
+        31,
+        32,
+        37,
+        38,
+        40
+      ],
+      "entry_tile": 29,
+      "landmark_asset_id": "prop_landmark_tech"
+    },
+    {
+      "id": "green",
+      "name_key": "district.green.name",
+      "color": "#4FA65B",
+      "tiles": [
+        33,
+        34,
+        35,
+        41,
+        43
+      ],
+      "entry_tile": 33,
+      "landmark_asset_id": "prop_landmark_green"
     }
   ],
   "airport_destinations": [
     1,
-    6,
-    10,
+    8,
     15,
-    20,
-    25
+    23,
+    29,
+    33
   ]
 }

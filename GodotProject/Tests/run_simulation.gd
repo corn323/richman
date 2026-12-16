@@ -202,7 +202,7 @@ func _check_invariants(session) -> String:
 		if (p.get("items", []) as Array).size() > 4:
 			return "inventory_over_p%d" % pid
 		var pos := int(p.get("position", -1))
-		if pos < 0 or pos > 31:
+		if pos < 0 or pos >= (session.data.get("board") as Array).size():
 			return "bad_position_p%d" % pid
 	var props: Dictionary = st.get("properties", {})
 	for k in props.keys():

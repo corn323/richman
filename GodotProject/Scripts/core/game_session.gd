@@ -10,9 +10,8 @@ var _ev: Array = []
 
 const _DIFFICULTIES := ["easy", "normal", "hard"]
 const _PHASES := ["waiting_roll", "awaiting_decision", "awaiting_action", "finished"]
-const _PENDING_TYPES := ["buy_property", "airport_flight", "card_choice", "trade_offer"]
-const _FACILITY := [5, 8, 14, 21, 29]
-const _AIRPORT_DESTS := [1, 6, 10, 15, 20, 25]
+const _PENDING_TYPES := ["buy_property", "airport_flight", "card_choice", "trade_offer", "fork_choice"]
+const _FALLBACK_AIRPORT_DESTS := [1, 8, 15, 23, 29, 33]
 const _MASK32 := 0xFFFFFFFF
 
 
@@ -992,26 +991,131 @@ func _thief_passive_check(pid: int, entered_tile: int) -> void:
 		return
 
 
-func _move_steps(pid: int, steps: int) -> String:
+func _nexts_of(idx: int) -> Array:
+	var by: Dictionary = data.get("board_by_index") as Dictionary
+	var tile: Dictionary = by.get(idx, {})
+	var nx = tile.get("next", null)
+	if nx is Array and not (nx as Array).is_empty():
+		var out: Array = []
+		for v in (nx as Array):
+			out.append(int(v))
+		return out
+	var n := (data.get("board") as Array).size()
+	return [(idx + 1) % maxi(1, n)]
+
+
+func _first_tile_of_type(ttype: String) -> int:
+	var by2: Dictionary = data.get("board_by_index") as Dictionary
+	for i in range(by2.size()):
+		var t: Dictionary = by2.get(i, {})
+		if str(t.get("type", "")) == ttype:
+			return i
+	return -1
+
+
+func _airport_dests() -> Array:
+	var dests: Array = data.get("airport_destinations") as Array
+	if dests.is_empty():
+		return _FALLBACK_AIRPORT_DESTS.duplicate()
+	var out: Array = []
+	for v in dests:
+		out.append(int(v))
+	return out
+
+
+func _facility_tiles() -> Array:
+	var out2: Array = []
+	for v in (data.get("facility_tile_indices") as Array):
+		out2.append(int(v))
+	return out2
+
+
+func _create_fork_pending(pid: int, from_pos: int, nexts: Array, remaining: int, step: int, total: int, is_double: bool, from_card: bool) -> void:
+	var options: Array = []
+	for nx_v in nexts:
+		var nx := int(nx_v)
+		var preview: Array = []
+		var cur := nx
+		for k in 4:
+			preview.append(cur)
+			var nn := _nexts_of(cur)
+			if nn.is_empty():
+				break
+			cur = int(nn[0])
+		options.append({"next_index": nx, "preview": preview})
+	_create_pending({"type": "fork_choice", "player_id": pid, "tile_index": from_pos, "options": options,
+		"remaining_steps": remaining, "step_index": step, "total_steps": total,
+		"is_double": is_double, "from_card": from_card})
+
+
+func _move_steps(pid: int, steps: int, start_step: int = 1, forced_first: int = -1, forced_path: Array = [], is_double: bool = false, from_card: bool = false) -> String:
 	var p := _player(pid)
-	for step in range(1, steps + 1):
+	var total := start_step + steps - 1
+	var step := start_step
+	var remaining := steps
+	var first := true
+	while remaining > 0:
 		if bool(p.get("eliminated", false)):
 			return "eliminated"
 		var from_pos := int(p.get("position", 0))
-		var to_pos := (from_pos + 1) % 32
+		var nexts := _nexts_of(from_pos)
+		var to_pos := int(nexts[0]) if not nexts.is_empty() else from_pos
+		if first and forced_first >= 0:
+			to_pos = forced_first
+		elif not forced_path.is_empty():
+			var pi := step - start_step
+			if pi >= 0 and pi < forced_path.size():
+				to_pos = int(forced_path[pi])
+		elif nexts.size() > 1:
+			_create_fork_pending(pid, from_pos, nexts, remaining, step, total, is_double, from_card)
+			return "fork"
+		first = false
 		p["position"] = to_pos
-		_emit({"type": "PawnStepped", "player_id": pid, "from": from_pos, "to": to_pos, "step": step, "total_steps": steps})
+		_emit({"type": "PawnStepped", "player_id": pid, "from": from_pos, "to": to_pos, "step": step, "total_steps": total})
 		_thief_passive_check(pid, to_pos)
 		if to_pos == 0:
 			_pass_start(pid)
 			if bool(p.get("eliminated", false)):
 				return "eliminated"
+		remaining -= 1
+		step += 1
 	return "done"
+
+
+func _bfs_path_to_facility(pid: int) -> Array:
+	# Shortest directed path (tiles after the start, including destination) to the
+	# nearest facility tile; used by the tour-guide skill (forced route, no fork pause).
+	var start := int(_player(pid).get("position", 0))
+	var facs := _facility_tiles()
+	if facs.is_empty():
+		return []
+	var prev := {start: -1}
+	var queue: Array = [start]
+	var found := -1
+	while not queue.is_empty() and found < 0:
+		var cur := int(queue.pop_front())
+		for nv in _nexts_of(cur):
+			var nb := int(nv)
+			if prev.has(nb):
+				continue
+			prev[nb] = cur
+			if facs.has(nb):
+				found = nb
+				break
+			queue.append(nb)
+	if found < 0:
+		return []
+	var path: Array = []
+	var c := found
+	while c != start and c >= 0:
+		path.push_front(c)
+		c = int(prev.get(c, -1))
+	return path
 
 
 func _facility_and_special_passives(pid: int, tile_index: int, tile_type: String) -> void:
 	var cid := str(_player(pid).get("character_id", ""))
-	if _FACILITY.has(tile_index):
+	if _facility_tiles().has(tile_index):
 		if cid == "tour_guide":
 			_gain_with_passive(pid, 25, "facility_bonus", "tour_guide_facility")
 		elif cid == "photographer":
@@ -1094,7 +1198,7 @@ func _resolve_property_tile(pid: int, tile_index: int, ctx: Dictionary) -> Strin
 	var district := str(spec.get("district_id", ""))
 	var district_tiles: Array = (data.get("district_tiles") as Dictionary).get(district, [])
 	var full_district := true
-	if district_tiles.size() == 3:
+	if not district_tiles.is_empty():
 		for ti_v in district_tiles:
 			var dps := _prop_state(str(int(ti_v)))
 			if int(dps.get("owner_id", -1)) != owner or bool(dps.get("mortgaged", false)):
@@ -1163,8 +1267,8 @@ func _resolve_tile(pid: int, tile_index: int, ctx: Dictionary) -> String:
 			_set_resume(bool(ctx.get("is_double", false)), bool(ctx.get("from_card", false)))
 			var free := str(p.get("character_id", "")) == "pilot"
 			var fee := 0 if free else _param_int("airport_fee", 60)
-			_emit({"type": "AirportFlightOffered", "player_id": pid, "fee": fee, "destinations": _AIRPORT_DESTS.duplicate(), "free": free})
-			_create_pending({"type": "airport_flight", "player_id": pid, "tile_index": tile_index, "fee": fee, "destinations": _AIRPORT_DESTS.duplicate(), "free": free})
+			_emit({"type": "AirportFlightOffered", "player_id": pid, "fee": fee, "destinations": _airport_dests(), "free": free})
+			_create_pending({"type": "airport_flight", "player_id": pid, "tile_index": tile_index, "fee": fee, "destinations": _airport_dests(), "free": free})
 			return "pending"
 		"merchant":
 			var stock: Dictionary = state.get("merchant_stock", {})
@@ -1318,7 +1422,9 @@ func _apply_card_effect(pid: int, deck: String, card_id: String, effect: Diction
 			if chain > 24:
 				return "done"
 			var steps := int(effect.get("steps", 0))
-			var mv := _move_steps(pid, steps)
+			var mv := _move_steps(pid, steps, 1, -1, [], false, true)
+			if mv == "fork":
+				return "pending"
 			if mv == "eliminated":
 				return "eliminated"
 			var cctx := {"is_double": false, "from_card": true, "detain_ends": true}
@@ -1329,7 +1435,7 @@ func _apply_card_effect(pid: int, deck: String, card_id: String, effect: Diction
 			return _teleport_and_resolve(pid, dest, "card", false)
 		"go_to_jail", "go_to_island", "go_to_hospital":
 			var kind := "jail" if etype == "go_to_jail" else ("island" if etype == "go_to_island" else "hospital")
-			var dest2 := 16 if kind == "jail" else (24 if kind == "island" else 21)
+			var dest2 := maxi(0, _first_tile_of_type(kind))
 			var from_pos := int(p.get("position", 0))
 			p["position"] = dest2
 			_emit({"type": "PawnTeleported", "player_id": pid, "from": from_pos, "to": dest2, "reason": etype})
@@ -1502,7 +1608,7 @@ func _property_action_cmds(pid: int) -> Array:
 func _merchant_cmds(pid: int) -> Array:
 	var out: Array = []
 	var p := _player(pid)
-	if not _is_action_phase() or int(p.get("position", -1)) != 14 or p.get("detained", null) != null:
+	if not _is_action_phase() or int(p.get("position", -1)) != _first_tile_of_type("merchant") or p.get("detained", null) != null:
 		return out
 	var items_arr: Array = p.get("items", [])
 	var stock: Dictionary = state.get("merchant_stock", {})
@@ -1739,13 +1845,16 @@ func _pending_legal_cmds(pending: Dictionary, pid: int) -> Array:
 	elif ptype == "airport_flight":
 		var fee := int(pending.get("fee", 0))
 		var free := bool(pending.get("free", false))
-		for t_v in (pending.get("destinations", _AIRPORT_DESTS) as Array):
+		for t_v in (pending.get("destinations", _FALLBACK_AIRPORT_DESTS) as Array):
 			if free or int(me.get("cash", 0)) >= fee:
 				out.append({"type": "resolve_decision", "player_id": pid, "decision_id": did, "choice": {"action": "fly", "tile_index": int(t_v)}})
 		out.append({"type": "resolve_decision", "player_id": pid, "decision_id": did, "choice": {"action": "skip"}})
 	elif ptype == "card_choice":
 		for o in (pending.get("options", []) as Array):
 			out.append({"type": "resolve_decision", "player_id": pid, "decision_id": did, "choice": str(o.get("id", ""))})
+	elif ptype == "fork_choice":
+		for o in (pending.get("options", []) as Array):
+			out.append({"type": "resolve_decision", "player_id": pid, "decision_id": did, "choice": {"action": "take_route", "next_index": int((o as Dictionary).get("next_index", -1))}})
 	elif ptype == "trade_offer":
 		out.append({"type": "resolve_decision", "player_id": pid, "decision_id": did, "choice": "accept"})
 		out.append({"type": "resolve_decision", "player_id": pid, "decision_id": did, "choice": "decline"})
@@ -1927,13 +2036,15 @@ func _handle_roll(pid: int) -> String:
 		p["consecutive_doubles"] = int(p.get("consecutive_doubles", 0)) + 1
 		if int(p.get("consecutive_doubles", 0)) >= 3:
 			p["consecutive_doubles"] = 0
-			p["position"] = 16
+			p["position"] = maxi(0, _first_tile_of_type("jail"))
 			_detain(pid, "jail", "triple_doubles")
 			_finish_current_turn()
 			return ""
 	else:
 		p["consecutive_doubles"] = 0
-	var mv := _move_steps(pid, total_move)
+	var mv := _move_steps(pid, total_move, 1, -1, [], is_double, false)
+	if mv == "fork":
+		return ""
 	if mv == "eliminated":
 		_after_movement(pid, {"outcome": "eliminated"})
 		return ""
@@ -2090,7 +2201,7 @@ func _handle_merchant_buy(pid: int, cmd: Dictionary) -> String:
 	if not _is_action_phase():
 		return "invalid_phase"
 	var p := _player(pid)
-	if int(p.get("position", -1)) != 14:
+	if int(p.get("position", -1)) != _first_tile_of_type("merchant"):
 		return "not_at_merchant"
 	if p.get("detained", null) != null:
 		return "invalid_phase"
@@ -2307,7 +2418,9 @@ func _apply_skill_effect(pid: int, cid: String, params: Dictionary) -> String:
 		"taxi_driver":
 			_reset_card_chain()
 			var steps := int(params.get("steps", 1))
-			var mv := _move_steps(pid, steps)
+			var mv := _move_steps(pid, steps, 1, -1, [], false, true)
+			if mv == "fork":
+				return "pending"
 			if mv == "eliminated":
 				return "eliminated"
 			var out2 := _resolve_tile(pid, int(p.get("position", 0)), {"is_double": false, "from_card": true, "detain_ends": true})
@@ -2316,12 +2429,8 @@ func _apply_skill_effect(pid: int, cid: String, params: Dictionary) -> String:
 			_gain(pid, 90, "postman_bonus")
 		"tour_guide":
 			_reset_card_chain()
-			var dist_steps := 0
-			for i in range(1, 33):
-				if _FACILITY.has((int(p.get("position", 0)) + i) % 32):
-					dist_steps = i
-					break
-			var mv2 := _move_steps(pid, dist_steps)
+			var fac_path := _bfs_path_to_facility(pid)
+			var mv2 := _move_steps(pid, fac_path.size(), 1, -1, fac_path, false, true)
 			if mv2 == "eliminated":
 				return "eliminated"
 			var out3 := _resolve_tile(pid, int(p.get("position", 0)), {"is_double": false, "from_card": true, "detain_ends": true})
@@ -2573,6 +2682,31 @@ func _handle_resolve_decision(cmd: Dictionary) -> String:
 			var details := {"choice": chosen_id, "applied_effect": opt_eff.duplicate(true)}
 			_emit({"type": "CardResolved", "player_id": pid, "deck": deck, "card_id": card_id, "effect_type": "choice", "details": details})
 			_after_movement(pid, {"outcome": out2, "is_double": false, "from_card": true, "detain_ends": true})
+			return ""
+		"fork_choice":
+			if not (choice is Dictionary):
+				return "invalid_choice"
+			var fch: Dictionary = choice as Dictionary
+			if str(fch.get("action", "")) != "take_route":
+				return "invalid_choice"
+			var chosen := int(fch.get("next_index", -1))
+			if not _nexts_of(int(pending.get("tile_index", -1))).has(chosen):
+				return "invalid_choice"
+			var remaining := int(pending.get("remaining_steps", 0))
+			var step_idx := int(pending.get("step_index", 1))
+			var fork_double := bool(pending.get("is_double", false))
+			var fork_card := bool(pending.get("from_card", false))
+			state["pending"] = null
+			_emit({"type": "DecisionResolved", "player_id": pid, "decision_id": pending.get("decision_id"), "decision_type": ptype, "choice": (choice as Variant).duplicate(true)})
+			_emit({"type": "ForkRouteChosen", "player_id": pid, "from_tile": int(pending.get("tile_index", -1)), "to_tile": chosen})
+			var mvf := _move_steps(pid, remaining, step_idx, chosen, [], fork_double, fork_card)
+			if mvf == "fork":
+				return ""
+			if mvf == "eliminated":
+				_after_movement(pid, {"outcome": "eliminated"})
+				return ""
+			var outf := _resolve_tile(pid, int(_player(pid).get("position", 0)), {"is_double": fork_double, "from_card": fork_card, "detain_ends": true})
+			_after_movement(pid, {"outcome": outf, "is_double": fork_double, "from_card": fork_card, "detain_ends": true})
 			return ""
 		"trade_offer":
 			if choice != "accept" and choice != "decline":

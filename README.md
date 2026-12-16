@@ -26,7 +26,7 @@ godot --path GodotProject
 
 ## 目前功能
 
-- 9×9 外圈棋盤、32 格、6 大區域、每區 3 塊可購買地產；個別購買、3 級升級、租金、整區加成、抵押/贖回/賣建築。
+- 48 格分岔閉環棋盤（主環 36 格＋支線 A/B 兩分岔岔路，MuseBot Blender 整圖含編號圓盤）、6 大區域、35 塊可購買地產；個別購買、3 級升級、租金、整區加成、抵押/贖回/賣建築；分岔選路 UI 與 AI 選路。
 - 機會/命運卡（24 張）、監獄、荒島、醫院、機場航線、銀行貸款與還款、緊急貸款、稅務、休息站、神秘商人（6 種消耗品）。
 - 24 位可選角色，各有被動與主動技能（冷卻/次數/限制），含交易系統與破產/勝負判定。
 - 桌上 3D 棋盤、六區地標、3 級建築、24 名 MuseBot 正式骨架角色模型（`Assets/characters/`，含 Idle/Walk/擲骰/技能/勝利/敗北動畫）、設施與機會/命運卡 GLB、骰子/棋子/鏡頭/特效；HUD 與所有面板走本地化表。
@@ -48,7 +48,10 @@ GodotProject/                 正式遊戲：Godot 4.7.2 純 GDScript（唯一 G
   Data/                       board / properties / characters / items / cards / config JSON
   Localization/               zh_TW / en / ja 本地化表（共 481 keys）
   Assets/characters/          24 名 MuseBot 正式骨架角色 GLB（char_01..24 對應表見 Assets/manifest.json）
-  Assets/musebot/board/       棋盤零件 GLB（設施、建築 Lv1–Lv3 變體、機會/命運卡）與其貼圖
+  Assets/board/               Blender 整圖 GLB（48 格分岔地圖，含圓盤/招牌/烘焙建築與設施）
+  Assets/facilities/          設施獨立 GLB（已烘焙於整圖，另存備用）
+  Assets/buildings/           房屋 Lv1–Lv3 GLB（升級時於 plot 替換烘焙建築）
+  Assets/musebot/board/       舊 32 格棋盤零件 GLB（superseded，僅備援顯示）
   Assets/manifest.json        逐資產來源/授權/狀態（正式 vs 程序化佔位明確分開）
   Tests/                      核心測試與模擬
   Tools/                      素材驗證、截圖、效能、存讀檔檢查等工具

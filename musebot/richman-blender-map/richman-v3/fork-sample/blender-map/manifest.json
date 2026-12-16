@@ -1,0 +1,62 @@
+{
+ "assets": [
+  {
+   "path": "GodotProject/Assets/board/board_blender_map.glb",
+   "bytes": 15231760,
+   "purpose": "whole map"
+  },
+  {
+   "path": "GodotProject/Assets/facilities/bld_fac_airport.glb",
+   "bytes": 347456,
+   "purpose": "standalone facility/house"
+  },
+  {
+   "path": "GodotProject/Assets/facilities/bld_fac_bank.glb",
+   "bytes": 149684,
+   "purpose": "standalone facility/house"
+  },
+  {
+   "path": "GodotProject/Assets/facilities/bld_fac_hospital.glb",
+   "bytes": 159460,
+   "purpose": "standalone facility/house"
+  },
+  {
+   "path": "GodotProject/Assets/facilities/bld_fac_island.glb",
+   "bytes": 13668,
+   "purpose": "standalone facility/house"
+  },
+  {
+   "path": "GodotProject/Assets/facilities/bld_fac_merchant.glb",
+   "bytes": 151752,
+   "purpose": "standalone facility/house"
+  },
+  {
+   "path": "GodotProject/Assets/facilities/bld_fac_prison.glb",
+   "bytes": 471220,
+   "purpose": "standalone facility/house"
+  },
+  {
+   "path": "GodotProject/Assets/facilities/bld_fac_rest.glb",
+   "bytes": 56380,
+   "purpose": "standalone facility/house"
+  },
+  {
+   "path": "GodotProject/Assets/buildings/house_lv1.glb",
+   "bytes": 154820,
+   "purpose": "standalone facility/house"
+  },
+  {
+   "path": "GodotProject/Assets/buildings/house_lv2.glb",
+   "bytes": 128876,
+   "purpose": "standalone facility/house"
+  },
+  {
+   "path": "GodotProject/Assets/buildings/house_lv3.glb",
+   "bytes": 207660,
+   "purpose": "standalone facility/house"
+  }
+ ],
+ "tiles": 48,
+ "lands": 35,
+ "interactive": 13
+}
