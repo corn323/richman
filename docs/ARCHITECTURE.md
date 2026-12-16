@@ -101,6 +101,7 @@ state = {
   "properties": {              # * key = property_id（= str(tile_index)，如 "1"）
     "<property_id>": {
       "tile_index": int, "owner_id": -1, "level": 0, "mortgaged": false,
+      "upgrade_unlocked": false,   # D-035：購買後為 false，再次抵達（落點結算）才解鎖升級
       "rent_bonus_pct": 0, "temporary_rent_bonus_pct": 0, "temporary_rent_turns": 0,
       "temporary_rent_applied_turn": 0, "temporary_rent_owner_id": -1,
       "protected_turns": 0, "protected_blocks_upgrade": false, "protected_applied_turn": 0,
@@ -163,6 +164,8 @@ state = {
 | `PurchaseDeclined` | `player_id, property_id` |
 | `PurchaseUnavailable` | `player_id, property_id, price`（可選提示） |
 | `PropertyUpgraded` | `player_id, property_id, level, cost, free:bool` |
+| `PropertyUpgradeUnlocked` | `player_id, property_id, tile_index`（再次抵達時由 false→true） |
+| `ForkRouteChosen` | `player_id, from_tile, to_tile` |
 | `BuildingSold` | `player_id, property_id, level, amount, forced:bool` |
 | `PropertyMortgaged` | `player_id, property_id, amount, forced:bool` |
 | `PropertyRedeemed` | `player_id, property_id, cost` |
@@ -350,7 +353,7 @@ static func choose_trade(session: GameSession, player_id: int) -> Dictionary  # 
 - `GameData`/`GameSession` 由 Presentation 建立（`GameData` 用 DataLoader；`new_game` 用 UI config；`from_state` 用存檔）。AI 回合由 Presentation 驅動：等待動畫佇列為空後，呼叫 `AiController.choose_command(session, decision_maker)`（或 `choose_trade`），執行並播放事件；以 await/計時器控制節奏，不可阻塞主執行緒（每次只跑一個 AI 命令後 await 動畫/短暫停，避免一次 while 跑完整局凍結畫面）。人類回合：UI 依 `get_legal_commands(player_id=0)` 與 `state.phase/pending` 啟用按鈕，所有按鈕 emit 命令 → `session.execute` → 播放事件 → 更新 UI。
 - 事件播放器：`EventAnimator` 佇列，逐一處理事件（骰子 tween、PawnStepped 逐格移動、PawnTeleported 弧線、MoneyGained/PaymentMade 金錢浮動、RentPaid 轉帳線/數字、PropertyPurchased/Upgraded/BuildingSold 建築模型切換、CardDrawn/CardResolved 卡牌翻面與效果、Detained/Released 欄杆/島/醫院演出、AirportFlightOffered/PlayerFlew 飛機飛行、MerchantVisited 商店、GameFinished 結果）；每個事件有合理時長（可被動畫速度設定縮放），動畫期間鎖輸入（避免與 state 不同步）；未知事件 type 記 warning 但不 crash；`GameFinished` 後切 GAME_OVER。
 - HUD：頂部回合/階段/目前玩家；玩家面板（角色圖示/名稱、現金、淨資產、負債、地產數、道具、拘留狀態、目前回合高亮）；當前玩家行動列（擲骰、結束回合、銀行、商店、交易、技能、道具、地圖/地產）；事件紀錄/訊息 toast；地產詳情面板（點擊棋盤格或地產列表：名稱、區域、價格、租金表、等級、擁有者、抵押、升級/賣屋/抵押/贖回按鈕，依合法命令顯示）；銀行面板（現金/負債/額度/利率/借還款按鈕/還清）；商店面板（6 道具價格/庫存/背包數）；交易面板（選對象、雙邊現金與地產勾選、提案；收到提案時接受/拒絕彈窗）；技能/道具面板（冷卻/剩餘次數/參數選擇，例如目標玩家、地產、區域、步數、機場目的地）；決策彈窗（買地/機場/卡牌選擇/交易）；拘留面板（保釋金/船費/逃脫令/逃脫擲骰/消防員技能）；遊戲結果排名。
-- 3D：棋盤為 Blender 整圖 GLB（48 格分岔島嶼：主環＋支線 A/B、編號圓盤＋招牌＋烘焙建築/設施，`Assets/board/board_blender_map.glb`）；格台/格位高亮；棋子（24 角色 GLB，若無骨架則程序式彈跳/傾身/移動動畫；有 AnimationPlayer 時播放 ual_Idle/ual_Walk/ual_Run/ual_DiceThrow/ual_Victory/ual_Defeat/ual_Special）；地產建築模型（level 0–3 與六區風格；Placeholder 需美觀、有主色與清楚造型）；所有者旗幟可上色；六區地塊建築（烘焙於整圖，升級時以 `Assets/buildings/house_lvN.glb` 於原 plot 替換，不與烘焙建築重疊）；設施（機場飛機飛行、銀行、醫院、監獄、荒島、商人、稅務、休息站、起點拱門）；3D 骰子（滾動/結果顯示）；鏡頭（滑鼠右鍵/中鍵旋轉、滾輪縮放、平滑跟隨目前玩家/聚焦落點、主選單展示鏡頭、重置）；環境光/霧/背景不依賴外部下載素材；Forward Plus 設定。
+- 3D：棋盤為 Blender 整圖 GLB（48 格分岔島嶼：主環＋支線 A/B、編號圓盤＋招牌＋烘焙建築/設施，`Assets/board/board_blender_map.glb`）；格台/格位高亮；棋子（24 角色 GLB，有 AnimationPlayer 時播放 ual_Idle/ual_Walk/ual_Run/ual_DiceThrow/ual_Victory/ual_Defeat/ual_Special；2.0 起移動改 `ual_Walk` 沿格間地面線性步行、腳掌貼地、朝向行進方向，不再用跳躍弧線與彈性縮放）；地產建築模型（level 0–3 與六區風格；Placeholder 需美觀、有主色與清楚造型）；所有者旗幟可上色；六區地塊建築（烘焙於整圖，升級時以 `Assets/buildings/house_lvN.glb` 於原 plot 替換，不與烘焙建築重疊）；設施（機場飛機飛行、銀行、醫院、監獄、荒島、商人、稅務、休息站、起點拱門）；3D 骰子（滾動/結果顯示）；鏡頭（2.0：左鍵選格、右鍵拖曳旋轉、中鍵拖曳平移、滾輪縮放、F 聚焦行動玩家、R 重設全景；跟隨僅追蹤焦點且距離只夾入 16–34 可讀帶、不覆寫手動縮放，T 專用於交易；主選單展示鏡頭）；環境光/霧/背景不依賴外部下載素材；Forward Plus 設定。事件演出時序（2.0）：Core 先結算，Presentation 於動畫期間不呼叫會瞬移棋子的即時同步（`BoardView.sync_state(state, data, instant=false)`），棋子依 `PawnStepped` 自原位逐格步行、攝影機跟隨移動中棋子，演出結束後才以 `instant=true` 做最終校正（`main.gd _execute_command` / AI loop）。選格射線以每格地形高度作平面交點（`tile_at_ray`），不使用固定平面。
 - 本地化：`Localization` autoload 或靜態單例（`Scripts/presentation/localization.gd`）：`tr_key(key, args={}) -> String`，支援 `{placeholder}` 插值；語言 `zh_TW`（預設）、`en`、`ja`；`Localization/zh_TW.json`、`en.json`、`ja.json` 必須包含所有 Data key、事件/錯誤/UI key；缺 key fallback（顯示 key 或 en 並 `push_warning` 一次）。切換語言即時更新整個 UI（重新套用所有文字）。
 - 音效可選（無授權素材則用程序音或無音效；不得引入授權不明音檔）；設定音量控制存在與否需在報告說明。
 - 效能：board 匯入使用共用材質、限制多餘光源（≤3 個 Directional/Omni + 環境光），避免每幀重建節點/材質；UI 用 Theme 統一。遊戲執行中 recording FPS / draw calls（`Tools/benchmark.gd` 或內建 `--benchmark`）寫入 `artifacts/screens/` 與報告。

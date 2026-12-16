@@ -465,6 +465,15 @@ func _t_property_rent() -> void:
 	exec_ok(s, {"type": "resolve_decision", "player_id": 0, "decision_id": pend.decision_id, "choice": "buy"}, "prop:buy")
 	eq(int(PROP(s, 1).owner_id), 0, "prop:owned")
 	eq(int(P(s, 0).cash), 1100, "prop:paid")
+	# Richman 2.0 upgrade lock: buying does not unlock upgrading.
+	check(not bool(PROP(s, 1).get("upgrade_unlocked", true)), "prop:buy_locked")
+	exec_err(s, {"type": "upgrade_property", "player_id": 0, "property_id": "1"}, "upgrade_locked", "prop:upgrade_before_revisit")
+	var locked_legal: Array = s.get_legal_commands(0)
+	var has_locked_upgrade := false
+	for lc in locked_legal:
+		if str(lc.get("type", "")) == "upgrade_property" and str(lc.get("property_id", "")) == "1":
+			has_locked_upgrade = true
+	check(not has_locked_upgrade, "prop:legal_excludes_locked_upgrade")
 	# decline path fresh
 	var s2 = make_session(["vendor", "banker"], 12)
 	roll_to(s2, 0, 2, "prop:roll_to_2")
@@ -478,6 +487,41 @@ func _t_property_rent() -> void:
 	var legal3: Array = s3.get_legal_commands(0)
 	eq(legal3.size(), 1, "prop:poor_only_decline")
 	eq(str(legal3[0].get("choice", "")), "decline", "prop:poor_decline_only")
+	# Revisit unlock: buy tile 2, then land on it again -> upgrade unlocks.
+	var rv = make_session(["vendor", "banker"], 17)
+	roll_to(rv, 0, 2, "prop:revisit_roll_to_2")
+	var rpend: Dictionary = rv.state.pending
+	exec_ok(rv, {"type": "resolve_decision", "player_id": 0, "decision_id": rpend.decision_id, "choice": "buy"}, "prop:revisit_buy")
+	check(not bool(PROP(rv, 2).get("upgrade_unlocked", true)), "prop:revisit_locked_after_buy")
+	P(rv, 0).position = 0
+	set_current(rv, 0, "waiting_roll")
+	force_sum(rv, 2)
+	var rroll = exec_ok(rv, {"type": "roll_dice", "player_id": 0}, "prop:revisit_roll")
+	check(has_event(rroll.events, "PropertyUpgradeUnlocked"), "prop:revisit_unlock_event")
+	check(bool(PROP(rv, 2).get("upgrade_unlocked", false)), "prop:revisit_unlocked")
+	var rstate: Dictionary = rv.serialize()
+	var rloaded = _sess.from_state(rstate, _data)
+	eq(str(rloaded.load_error), "", "prop:revisit_save_load_ok")
+	check(bool(PROP(rloaded, 2).get("upgrade_unlocked", false)), "prop:revisit_unlock_saved")
+	exec_ok(rv, {"type": "upgrade_property", "player_id": 0, "property_id": "2"}, "prop:upgrade_after_revisit")
+	eq(int(PROP(rv, 2).level), 1, "prop:level_after_revisit")
+	# Architect free upgrade must not bypass the lock.
+	var ab = make_session(["architect", "banker"], 18)
+	PROP(ab, 1).owner_id = 0
+	set_current(ab, 0)
+	check(not bool(PROP(ab, 1).get("upgrade_unlocked", true)), "prop:architect_locked_fixture")
+	exec_err(ab, {"type": "use_active_skill", "player_id": 0, "params": {"property_id": "1"}}, "upgrade_locked", "prop:architect_cannot_bypass_lock")
+	eq(int(PROP(ab, 1).level), 0, "prop:architect_no_level_when_locked")
+	# Trade transfer resets the new owner's unlock state.
+	var tr = make_session(["vendor", "banker"], 19)
+	PROP(tr, 1).owner_id = 0
+	PROP(tr, 1).upgrade_unlocked = true
+	set_current(tr, 0)
+	exec_ok(tr, {"type": "propose_trade", "player_id": 0, "target_id": 1, "offer": {"cash": 0, "property_ids": ["1"]}, "request": {"cash": 10, "property_ids": []}}, "prop:trade_reset_propose")
+	var tpend: Dictionary = tr.state.pending
+	exec_ok(tr, {"type": "resolve_decision", "player_id": 1, "decision_id": tpend.decision_id, "choice": "accept"}, "prop:trade_reset_accept")
+	eq(int(PROP(tr, 1).owner_id), 1, "prop:trade_reset_owner")
+	check(not bool(PROP(tr, 1).get("upgrade_unlocked", true)), "prop:trade_reset_locked")
 	# agent discount 720 for tile6 (800*0.9)
 	var s4 = make_session(["agent", "banker"], 14)
 	roll_to(s4, 0, 6, "prop:agent_roll6")
@@ -485,6 +529,7 @@ func _t_property_rent() -> void:
 	# upgrade / architect / max / sell / mortgage / redeem
 	var u = make_session(["architect", "banker"], 15)
 	PROP(u, 1).owner_id = 0
+	PROP(u, 1).upgrade_unlocked = true # fixture: owner already revisited
 	P(u, 0).cash = 1000
 	set_current(u, 0)
 	exec_ok(u, {"type": "upgrade_property", "player_id": 0, "property_id": "1"}, "prop:upgrade1")
@@ -1257,6 +1302,7 @@ func _t_characters() -> void:
 	# architect free upgrade active
 	var ar = _char_session("architect", "banker", 209)
 	PROP(ar, 1).owner_id = 0
+	PROP(ar, 1).upgrade_unlocked = true # fixture: owner already revisited
 	PROP(ar, 1).level = 1
 	set_current(ar, 0)
 	var arb := int(P(ar, 0).cash)

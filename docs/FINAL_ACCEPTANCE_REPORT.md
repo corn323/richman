@@ -1,17 +1,17 @@
 # FINAL_ACCEPTANCE_REPORT — Richman 最終驗收報告
 
-日期：2026-12-16（本輪單一 Agent 工作）
-工作目錄：`C:\Users\User\Desktop\code\richman`，分支 `master`，驗收基準 HEAD：`60f34a4`（`origin/master`）
+日期：2026-12-16（本輪單一 Agent 工作；Richman 2.0 改版見 §12）
+工作目錄：`C:\Users\User\Desktop\code\richman`，分支 `master`，2.0 改版基準 HEAD：`e846b57`（48 格 Blender 分岔地圖整合）
 正式專案：`GodotProject/`（Godot 4.7.2、純 GDScript、Forward Plus）
-本報告數字皆為本輪實際執行結果，非沿用舊報告。
+本報告數字皆為各輪實際執行結果；現行有效數字以 §6（已更新為 2.0 實測）與 §12 為準，§5/§7 首輪數字僅作歷史對照。
 
 ## 1. 專案完成度總覽
 
 | 面向 | 狀態 | 證據 |
 |---|---|---|
-| 遊戲核心規則（32 格／18 地產／24 角色／24 卡／6 道具／交易／存檔） | 完成 | 核心測試 `pass=9626 fail=0 skip=0` |
-| AI 對手（easy/normal/hard，決定性、只選合法命令） | 完成 | 1000 場模擬 0 非法命令 |
-| 本地化（zh_TW/en/ja 481 keys） | 完成 | `check_localization` ALL PASS |
+| 遊戲核心規則（48 格分岔／35 地產／24 角色／24 卡／6 道具／交易／存檔，含 2.0 升級鎖 D-035） | 完成 | 核心測試 `pass=16895 fail=0 skip=0` |
+| AI 對手（easy/normal/hard，決定性、只選合法命令） | 完成 | 1000 場模擬 0 非法命令（見 §12） |
+| 本地化（zh_TW/en/ja 各 731 keys，548 引用鍵全覆蓋） | 完成 | `check_localization` ALL PASS |
 | MuseBot 正式素材（24 角色＋棋盤零件） | 完成 | `verify_musebot_assets` failures=0（見 §4） |
 | UI/UX（選單／選角／HUD／全部面板／結算） | 完成（桌面截圖驗證） | `artifacts/screens/*.png` 19 張（不進 Git） |
 | 存讀檔 | 完成 | `save_load_check` ALL PASS |
@@ -78,14 +78,17 @@ $ godot --headless --editor --path GodotProject --import --quit      # OK，無�
 
 $ godot --headless --path GodotProject --script res://Tests/run_tests.gd
 == GROUP data == ... == GROUP localization ==
-RESULT pass=9626 fail=0 skip=0
+RESULT pass=16895 fail=0 skip=0
 
 $ godot --headless --path GodotProject --script res://Tools/check_localization.gd
-LOCALIZATION zh_TW: OK (481 keys) / en: OK / ja: OK
-LOCALIZATION CHECK: ALL PASS (481 referenced keys)
+LOCALIZATION zh_TW: OK (548 keys) / en: OK / ja: OK
+LOCALIZATION CHECK: ALL PASS (548 referenced keys)
+
+$ godot --headless --path GodotProject --script res://Tools/check_board_stands.gd
+STAND_CHECK tiles=48 failures=0 / ALL PASS
 
 $ godot --headless --path GodotProject --script res://Tests/run_simulation.gd -- --games=1000 --seed=20261216
-SIM_RESULT games=1000/1000 failures=0 elapsed_ms=104404 avg_turns=178.9 avg_commands=508.2 bankruptcies_per_game=0.09 loans=11003 trades=11926/8903 skills=8154 items=8460/10033 cards=28298
+SIM_RESULT games=1000/1000 failures=0 elapsed_ms=139450 avg_turns=179.7 avg_commands=596.1 bankruptcies_per_game=0.03 loans=2479 trades=6045/6045 skills=7738 items=149/912 cards=10326
 
 $ godot --headless --path GodotProject --script res://Tools/save_load_check.gd
 SAVE/LOAD CHECK: ALL PASS（round-trip、pending、損壞 JSON、版本不符、checksum 竄改、缺槽皆符合預期）
@@ -99,7 +102,7 @@ VERIFY_RESULT failures=0
 ## 7. 桌面畫面與效能
 
 - 截圖：`godot --path GodotProject -- --capture` 產生 19 張（main_menu、new_game、settings 三語、gameplay_board、after_roll、property_panel、bank、save_load、decision_buy、trade、detained、airport、merchant、card、game_over、loaded_autosave、save_error），輸出至 `artifacts/screens/`（不進 Git）。人工檢視：主選單／選角（24 名齊全）／HUD／地產／銀行／卡片／拘留／結算畫面皆可讀、無未翻譯 key、無截斷；本輪修正兩項 UI 問題——角色頁「舊無骨架模型」說明改為 MuseBot 正式模型、開局日誌面板改為有紀錄才顯示（不再出現空黑框）。完整棋盤視角下角色模型較小（1.36 m／18 m 棋盤），可由鏡頭縮放／聚焦（R/F）查看，屬設計取捨。
-- 效能（`godot --path GodotProject -- --benchmark`，Forward Plus，RX 9070 XT，1920×1080，800 frames）：平均 **147.9 FPS**（6.76 ms）、最低 67 FPS、draw calls 885、primitives 195,328、video mem 281.7 MB、nodes 1173。較舊 GL Compatibility 基準（147 FPS、102,466 primitives、59.3 MB）面數與記憶體因正式骨架模型上升，但幀率持平且遠高於 60 FPS 門檻。
+- 效能（`godot --path GodotProject -- --benchmark`，Forward Plus，RX 9070 XT，1920×1080，800 frames）：平均 **148.9 FPS**（6.72 ms）、最低 84 FPS、draw calls 2164、primitives 799,466、video mem 221.2 MB、nodes 844（2.0 實測，全景相機下整圖入鏡、面數較高但遠高於 60 FPS 門檻）。
 
 ## 8. CI 與 Git 同步
 
@@ -109,7 +112,7 @@ VERIFY_RESULT failures=0
 ## 9. 未完成／已知限制
 
 1. 專案整體 LICENSE 未定稿（D-022）；素材層級授權已登記可追溯。
-2. 整盤 GLB（v1／v3）未整合，僅封存；如未來採用須先做 32 格座標對齊與站位驗證。
+2. 48 格 Blender 整圖已正式整合（§11/§12，站位由 `check_board_stands` 全 48 格驗證）；舊 32 格整盤候選（v1/v3）仍僅封存於 `musebot/`，不採用。
 3. 對局多以 60 回合上限結算（991/1000），淘汰結局稀少——屬現行規則節奏（D-031），如需改變需另行規則決策。
 4. 日語部分技能描述沿用英文原文（既有翻譯品質問題，本輪僅同步金額）；建議後續補齊道地日譯。
 5. 角色原始面數高於需求書預算（12k–31k vs 6k–12k tris），效能實測無礙，後續若對低階裝置最佳化可再做 LOD／減面。
@@ -162,3 +165,29 @@ SIM_RESULT games=1000/1000 failures=0 elapsed_ms=130237 avg_turns=178.2 avg_comm
 - 整圖烘焙招牌為中文（en/ja 僅 UI 面板本地化）；圓盤編號方向依各格 side，背向鏡頭時呈倒置（站位點與順序仍可數）。
 - 整圖約 27 萬面／15 MB：桌上型效能無礙；行動裝置建議 LOD 或樹木 MultiMesh（交付方同建議，未在本輪實作）。
 - 歷史整理：master 已 squash 為單一 root commit 並 force-with-lease 推送；`backup/pre-gdscript-remake`、`phase1/core-rework` 分支已刪除（本機＋遠端）；未建立新 tag、未發布新 Release（既有 `v0.1.0` 未更動，D-034）。
+
+## 12. 第三輪：Richman 2.0 Gameplay UX & Visual Overhaul（2026-12-16）
+
+依使用者 GOAL（基準 `e846b57`）由單一 Agent 完成；決策見 D-035/D-036。保留 48 格圖拓撲、35 地產、六區、24 角色技能、MuseBot 骨架模型、三難度 AI、存檔與三語。
+
+### 12.1 UI 全面改版
+
+- **HUD**：頂部列新增回合/回合次序/骰子結果（`hud.dice`）/目前玩家（玩家色）/階段，頂部中央顯示回合提示（輪到你了/可用行動/請做決定）；玩家卡含現金+淨資產、地產/道具數、負債（含緊急貸款到期）、拘留/破產狀態，人類卡另顯示技能冷卻/剩餘次數，目前玩家用亮色 CardPanel 強調、淘汰卡半透明，點擊自己卡片或「資產」按鈕（A 鍵）開資產總覽；底部操作列改隨視窗伸展、只顯示當下合法的擲骰/結束回合，其餘按合法性停用，動畫期間全面鎖定（`set_animating`）。
+- **資產總覽（新）** `panel.assets`：現金、負債、緊急貸款、地產市值、建築投資、總資產、淨資產（權威 `get_net_worth`）；按六區分組列出自己的地產（等級/抵押/解鎖狀態/市值），區完成有標記，點地產名開詳情、點「定位」關閉面板並聚焦 3D；道具庫存與技能（主動名稱/說明/被動/冷卻/剩餘次數）。
+- **地產詳情**：名稱、區域與持有進度（整區完成顯示租金 +50%）、價格、四階租金、升級費用（建築師折扣後顯示）、抵押/贖回/售建築金額、擁有者、等級、抵押、保護、租金加成、**升級解鎖狀態**（未解鎖紅字說明「再次抵達後解鎖」）、無法升級原因（現金不足/滿級）；賣建築/抵押/贖回改為內嵌確認列（金額與後果說明 + 確認/取消）；「在棋盤上定位」聚焦該格。
+- **設定頁**：標籤欄寬統一 190px、控制元件彈性伸展、滑桿含百分比值、CheckButton/CheckBox 全狀態主題Explicit（根因：舊主題未定義 hover/focus 字色，hover 落回淺色預設而「看起來消失」；`UiTheme` 對兩者逐狀態設定）、新增操作說明區；設定經 `AppSettings.setting_changed` 即時生效（鏡頭跟隨→CameraRig 經 `set_follow_enabled` 真正切換、動畫速度→EventAnimator、音量→AudioServer、全螢幕→DisplayServer、語言→即時重建所有開啟中面板）。
+- **所有 Modal**：統一標題+關閉按鈕（決策類面板不顯示關閉，選擇本身即出口）、Esc（非決策類）、點擊外側關閉（非決策類）、淡入動畫；決策面板（買地/機場/卡牌選擇/交易回應/分岔）不可 Esc/外點誤關。主選單六個裝飾 ColorRect 色塊已全數移除，版本資訊保留為低調頁尾。
+- **分岔選路**：顯示目前路口、剩餘步數、第 step/total 步；兩路線各以卡片呈現主環/支線、首站、接下來四格（含地價與經過起點 +$200 註記）與明確按鈕；選路成功後舊面板由 `_finish_action` 以 `decision_id` 流程自動關閉，同行程再遇分岔時關閉舊面板後才開新決策（`_maybe_open_decision`）。修正空選項根因：決策合法命令原寫死玩家 0，改為 pending 決策者。
+
+### 12.2 攝影機、骰子與移動動畫
+
+- **根因**：`main.gd _execute_command` 先 `execute`→`_sync_presentation()`（`BoardView.sync_state` 直接把棋子放到最終位置）→才 `EventAnimator.play()`，造成「先瞬移、後播放 PawnStepped」。2.0 改為 `sync_state(instant=false)`（建築/HUD 更新，棋子與跟隨對象不動）→動畫逐格播放→`instant=true` 最終校正；AI 路徑相同。
+- **步行**：`PawnView.walk_to` 以 `ual_Walk` 沿起訖地面線性移動（地形高度差線性插值、腳掌貼地），朝向行進方向代入，播放速率依步行距離/時長匹配，抵達回 Idle；移除跳躍弧線、搖晃與彈性縮放（`land_bounce` 不再縮放）。骰子時長依動畫速度縮放並停留展示落點，期間攝影機跟隨擲骰棋子、不跳視角。
+- **鏡頭**：左鍵選格、右鍵拖曳旋轉、中鍵拖曳平移（暫停跟隨）、滾輪縮放（乘式）、F 聚焦行動棋子（距離 24）、R 重設全景。移除 CameraRig 的 T 跟隨切換（T 專用交易，衝突消除）。跟隨只追蹤移動中棋子的焦點（`follow_pawn_requested` 於擲骰/逐格/傳送/飛行時發出），距離僅在交接/聚焦時夾入 16–34 可讀帶、不覆寫手動縮放；開局全島全景（105m），首次擲骰平滑拉近。選格射線改逐格地形高度平面交點（`tile_at_ray`），不再用固定 `SLAB_TOP`（48 格地形高 0.07–0.44）。
+
+### 12.3 規則變更（D-035）與驗證
+
+- 新增升級鎖：買地後 `upgrade_unlocked=false`，再次經落點結算抵達才解鎖；一般升級、建築師免費升級、合法命令列舉與 AI 共用 `_can_upgrade_ps` 檢查；交易/破產轉移重置；存讀檔-round-trip 保留（舊存檔缺欄位：等級>0 補 true）。核心新增測試覆蓋：買後不可升級、再次抵達解鎖事件、建築師不可繞過、交易重置、存檔保留（`Tests/run_tests.gd` +18 項檢查組情境）。附帶修正存檔位置驗證上限寫死 31（48 格存檔在 pos≥32 會被誤拒）改為棋盤格數。
+- 實測：匯入 0 錯誤；核心測試 `pass=16895 fail=0`；本地化 `548 referenced keys ALL PASS`（三表各 731 keys）；`verify_musebot_assets failures=0`；`save_load_check ALL PASS`；`check_board_stands tiles=48 failures=0`；1000 場模擬 `games=1000/1000 failures=0`（upgrades=10166、trades=6045/6045、破產 0.026/局；建築師勝率 74/125=59.2%，較 75.2% 收斂但仍居首，屬已知平衡觀察、未改數值）。
+- 桌面截圖（`artifacts/screens/`，不進 Git）：1280×720 與 1920×1080 各跑完整 `--capture`（含 main_menu/new_game/settings 三語/gameplay_board/after_roll/follow_street/property_panel/assets_panel/bank/save_load/trade/fork/decision_buy/airport/game_over/loaded_autosave/save_error），逐張檢查：設定列對齊、CheckButton hover 文字可讀、分岔選項齊全、買地決策含放棄、資產資訊正確。效能 benchmark（1920×1080）：平均 148.9 FPS、最低 84。
+- CI：`.github/workflows/ci-release.yml` 的 validate 新增 MuseBot 素材驗證與 48 格站位檢查兩步；Windows BUILD_INFO 操作說明同步新按鍵配置。Push 後以 GitHub Actions 結果為準（見下方 Git 狀態）。

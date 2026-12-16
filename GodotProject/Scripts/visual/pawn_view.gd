@@ -171,32 +171,39 @@ func _reset_model_root() -> void:
 		_model_root.rotation = Vector3.ZERO
 		_model_root.scale = Vector3.ONE
 
-func hop_to(target: Vector3, duration := 0.30, arc := 0.55) -> void:
+## Natural walk: feet stay on the ground line between start/target (the
+## walk cycle supplies the bob), facing the travel direction, walk-clip
+## playback rate matched to the travel duration so stride cadence follows
+## distance/speed. No vertical hop arc, no sway, no squash-and-stretch.
+func walk_to(target: Vector3, duration := 0.35) -> void:
 	_kill_action_tween()
 	_reset_model_root()
-	_play_anim("ual_Walk", 1.45)
 	var start := position
 	var dir := target - start
 	face_towards(Vector3(dir.x, 0, dir.z))
+	var dist := Vector2(dir.x, dir.z).length()
+	var dur := maxf(duration, 0.12)
+	var clip_len := _clip_duration("ual_Walk", 0.9)
+	var rate := clampf(clip_len / dur, 0.55, 2.4)
+	if dist > 0.01:
+		_play_anim("ual_Walk", rate)
+	else:
+		_play_anim("ual_Idle", 1.0)
 	_tween = create_tween()
-	_tween.tween_method(func(t: float) -> void:
-		var p := start.lerp(target, t)
-		p.y += sin(t * PI) * arc
-		position = p
-		rotation.z = sin(t * PI) * 0.12
-	, 0.0, 1.0, duration)
+	_tween.tween_property(self, "position", target, dur)
 	_tween.tween_callback(func() -> void:
 		position = target
 		rotation.z = 0.0
 		_play_anim("ual_Idle", 1.0))
 
+## Legacy name kept for callers; now walks instead of hopping.
+func hop_to(target: Vector3, duration := 0.30, arc := 0.55) -> void:
+	walk_to(target, duration)
+
 func land_bounce() -> void:
 	_kill_action_tween()
 	_reset_model_root()
 	_play_anim("ual_Idle", 1.0)
-	_tween = create_tween()
-	_tween.tween_property(_model_root, "scale", Vector3(1.10, 0.88, 1.10), 0.08)
-	_tween.tween_property(_model_root, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_ELASTIC)
 
 func play_emote(kind: String) -> void:
 	_kill_action_tween()

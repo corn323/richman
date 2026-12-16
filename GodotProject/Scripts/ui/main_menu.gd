@@ -57,14 +57,6 @@ func _build() -> void:
 	var spacer2 := Control.new()
 	spacer2.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(spacer2)
-	var chips := HBoxContainer.new()
-	chips.add_theme_constant_override("separation", 6)
-	for d in ["harbor", "oldtown", "tech", "arts", "green", "skyline"]:
-		var chip := ColorRect.new()
-		chip.color = MeshFactory.DISTRICT_COLORS[d]
-		chip.custom_minimum_size = Vector2(34, 10)
-		chips.add_child(chip)
-	col.add_child(chips)
 	_footer = Label.new()
 	_footer.theme_type_variation = "MutedLightLabel"
 	col.add_child(_footer)

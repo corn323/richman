@@ -34,6 +34,7 @@ var _ai_script: GDScript
 var _busy := false
 var _ai_running := false
 var _paused := false
+var _follow_pid := -2
 var _selected_tile := -1
 var _demo_mode := false
 var _captured: Dictionary = {}
@@ -142,6 +143,13 @@ func _build_ui() -> void:
 	animator.focus_requested.connect(func(pos: Vector3) -> void:
 		if AppSettings.get_value("camera_follow", true):
 			camera.focus_on(pos))
+	animator.follow_pawn_requested.connect(func(pawn: Node3D) -> void:
+		if pawn != null:
+			# Engage only clamps distance into the readable follow band.
+			camera.set_follow_node(pawn, true))
+	animator.queue_started.connect(func() -> void: hud.set_animating(true))
+	animator.queue_finished.connect(func() -> void: hud.set_animating(false))
+	AppSettings.setting_changed.connect(_on_setting_changed)
 
 	main_menu.new_game_pressed.connect(_show_new_game)
 	main_menu.continue_pressed.connect(func() -> void: _load_slot("autosave"))
@@ -165,6 +173,7 @@ func _build_ui() -> void:
 
 	hud.action_requested.connect(_on_hud_action)
 	hud.pause_requested.connect(_open_pause)
+	panels.focus_tile_requested.connect(_on_focus_tile)
 	panels.command_requested.connect(_execute_command)
 	panels.save_requested.connect(_save_slot)
 	panels.load_requested.connect(_load_slot)
@@ -307,8 +316,12 @@ func _enter_playing() -> void:
 	camera.set_menu_mode(false)
 	camera.set_follow_enabled(bool(AppSettings.get_value("camera_follow", true)))
 	if not players.is_empty():
-		camera.focus_on(board.tile_positions[int(players[0].get("position", 0))], 100)
-		camera.set_follow_node(board.pawn_at(0))
+		# Opening view: whole-board overview centred on the island.
+		# Follow engages (distance clamp) on the first roll / handoff.
+		camera.reset_view()
+		camera.focus_on(Vector3.ZERO, 105.0)
+		camera.set_follow_node(null)
+		_follow_pid = _acting_player(state)
 	_maybe_open_decision()
 	_maybe_run_ai()
 
@@ -326,14 +339,44 @@ func _player_names() -> Dictionary:
 			names[pid] = L.t("character.%s.name" % str(p.get("character_id", "agent")))
 	return names
 
-func _sync_presentation() -> void:
+## instant=true: snap pawns to Core positions and update the follow
+## subject (load / post-animation correction). instant=false: update
+## buildings/HUD only, pawn transforms and follow subject stay put so
+## the animator walks pawns from their pre-command positions.
+func _sync_presentation(instant := true) -> void:
 	if session == null:
 		return
 	var st: Dictionary = session.state
-	board.sync_state(st, data)
-	camera.set_follow_node(board.pawn_at(int(st.get("current_player_index", 0))))
+	board.sync_state(st, data, instant)
 	hud.refresh(st, session.get_legal_commands(0))
 	animator.set_player_names(_player_names())
+	if instant:
+		_update_follow_after_sync()
+
+func _update_follow_after_sync() -> void:
+	if session == null or camera == null or board == null:
+		return
+	var actor := _acting_player(session.state)
+	var pawn = board.pawn_at(actor)
+	if pawn != null:
+		camera.set_follow_node(pawn, actor != _follow_pid)
+	_follow_pid = actor
+
+func _on_setting_changed(key: String, value: Variant) -> void:
+	if key == "camera_follow":
+		camera.set_follow_enabled(bool(value))
+		if bool(value):
+			_follow_pid = -2
+			_update_follow_after_sync()
+	elif key == "anim_speed":
+		animator.speed = float(value)
+
+func _on_focus_tile(tile_index: int) -> void:
+	if tile_index < 0 or tile_index >= board.tile_positions.size():
+		return
+	board.select_tile(tile_index)
+	camera.suspend_follow()
+	camera.focus_on(board.tile_positions[tile_index], 18.0)
 
 func _execute_command(cmd: Dictionary) -> void:
 	if session == null or cmd.is_empty():
@@ -347,9 +390,10 @@ func _execute_command(cmd: Dictionary) -> void:
 		_toast_error(str(result.get("error", "")))
 		return
 	animator.speed = AppSettings.anim_speed()
-	_sync_presentation()
+	# Pawns stay at their pre-command spots until the animator walks them.
+	_sync_presentation(false)
 	await animator.play(result.get("events", []), _demo_mode)
-	_sync_presentation()
+	_sync_presentation(true)
 	_busy = false
 	_finish_action()
 
@@ -443,9 +487,9 @@ func _run_ai_loop() -> void:
 			push_warning("AI command failed: %s -> %s" % [str(cmd), str(result.get("error", ""))])
 			break
 		animator.speed = AppSettings.anim_speed()
-		_sync_presentation()
+		_sync_presentation(false)
 		await animator.play(result.get("events", []))
-		_sync_presentation()
+		_sync_presentation(true)
 		await get_tree().create_timer(0.25).timeout
 	hud.set_ai_thinking(false)
 	_ai_running = false
@@ -463,6 +507,11 @@ func _on_hud_action(action: String, cmd: Dictionary) -> void:
 	match action:
 		"roll_dice", "end_turn":
 			await _execute_command(cmd)
+		"assets":
+			var pend = session.state.get("pending", null)
+			if pend is Dictionary and int(pend.get("player_id", -1)) == 0:
+				return
+			panels.open("assets", session.state)
 		"bank":
 			panels.open("bank", session.state)
 		"merchant":
@@ -563,7 +612,9 @@ func _show_game_over() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		if panels.is_open():
-			panels.close()
+			# Never dismiss a panel that is waiting for a decision choice.
+			if not panels.is_modal_decision():
+				panels.close()
 		elif app_state == AppState.PLAYING:
 			if _paused:
 				_resume()
@@ -571,7 +622,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_pause()
 		get_viewport().set_input_as_handled()
 		return
-	if app_state != AppState.PLAYING or panels.is_open() or _busy or _paused:
+	if app_state != AppState.PLAYING or _paused:
+		return
+	# Camera focus stays available during panels/animations.
+	if event.is_action_pressed("focus_player"):
+		if session != null:
+			var actor := _acting_player(session.state)
+			var pawn = board.pawn_at(actor)
+			if pawn != null:
+				camera.set_follow_node(pawn, true, true)
+				camera.focus_on(pawn.position, 24.0)
+				_follow_pid = actor
+		get_viewport().set_input_as_handled()
+		return
+	if panels.is_open() or _busy:
 		return
 	if event.is_action_pressed("roll_dice"):
 		var cmd := _find_legal("roll_dice")
@@ -587,13 +651,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		panels.open("bank", session.state)
 	elif event.is_action_pressed("open_trade"):
 		panels.open("trade", session.state)
-	elif event.is_action_pressed("focus_player"):
-		if session != null:
-			var p: Array = session.state.get("players", [])
-			var cur := int(session.state.get("current_player_index", 0))
-			if cur < p.size():
-				camera.focus_on(board.tile_positions[int(p[cur].get("position", 0))], 85)
-				camera.set_follow_node(board.pawn_at(cur))
+	elif event.is_action_pressed("open_assets"):
+		var pend = session.state.get("pending", null)
+		if not (pend is Dictionary and int(pend.get("player_id", -1)) == 0):
+			panels.open("assets", session.state)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
@@ -602,13 +663,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _try_pick_tile(screen_pos: Vector2) -> void:
 	var from := camera.project_ray_origin(screen_pos)
 	var dir := camera.project_ray_normal(screen_pos)
-	if abs(dir.y) < 0.0001:
-		return
-	var t := (BoardView.SLAB_TOP - from.y) / dir.y
-	if t <= 0:
-		return
-	var hit := from + dir * t
-	var ti := board.tile_at_world(hit)
+	# Per-tile ground heights (48-tile terrain), not one fixed plane.
+	var ti := board.tile_at_ray(from, dir)
 	if ti >= 0:
 		_on_tile_selected(ti)
 
@@ -796,6 +852,10 @@ func _run_capture() -> void:
 	await get_tree().create_timer(0.4).timeout
 	await _shot("property_panel")
 	panels.close()
+	panels.open("assets", session.state)
+	await get_tree().create_timer(0.4).timeout
+	await _shot("assets_panel")
+	panels.close()
 	panels.open("bank", session.state)
 	await get_tree().create_timer(0.4).timeout
 	await _shot("bank")
@@ -878,7 +938,13 @@ func _capture_key_moment(st: Dictionary, actor: int) -> void:
 		await get_tree().create_timer(0.2).timeout
 		await _shot("detained")
 		panels.close()
-	if int(p.get("position", -1)) == 14 and not _captured.has("merchant"):
+	var pos_now := int(p.get("position", -1))
+	var is_merchant := false
+	if data != null and pos_now >= 0:
+		var bbi: Variant = DataAccess.field(data, "board_by_index", {})
+		if bbi is Dictionary and (bbi as Dictionary).has(pos_now):
+			is_merchant = str(((bbi as Dictionary)[pos_now] as Dictionary).get("type", "")) == "merchant"
+	if is_merchant and not _captured.has("merchant"):
 		_captured["merchant"] = true
 		panels.open("merchant", st)
 		await get_tree().create_timer(0.2).timeout

@@ -12,7 +12,7 @@
 1. **資料與設定**：6 個 JSON 可載入；32 格、地圖索引/座標；18 地產數值與公式表；24 卡（12/12）id 唯一；24 角色（唯一、CD/次數/參數定義）；6 道具；config 參數；無效 config（玩家數 1/5、重複角色、未知角色、未知難度）驗證失敗。
 2. **RNG**：同 seed 同命令序列得到相同 state/events；xorshift 狀態序列化後可續跑；洗牌/骰子/小偷/神秘禮物決定性。
 3. **回合與移動**：起始狀態（現金 1500、位置 0、phase waiting_roll、round 1）；roll_dice 移動步數/PawnStepped/落點；過起點薪水 200、落起點不重複；傳送不領薪；雙骰額外擲骰選項；連續三雙骰入獄且不移動/不領薪；非法命令（非當前玩家、錯誤 phase、pending 時其他命令）不變更 state。
-4. **地產**：購買（房仲折扣、現金不足只能 decline、decline 後不買）、升級 1→3 費用/建築師折扣、上限 3、賣屋得 50%、抵押/贖回限制、租金 4 等級（含 rounding）、整區 +50%、租金公式組合（設計師/畫家/投資客/攤主/廚師/導遊/醫生）、地主拘留免租、音樂家打賞、拍賣不存在。
+4. **地產**：購買（房仲折扣、現金不足只能 decline、decline 後不買）、升級 1→3 費用/建築師折扣、上限 3、賣屋得 50%、抵押/贖回限制、租金 4 等級（含 rounding）、整區 +50%、租金公式組合（設計師/畫家/投資客/攤主/廚師/導遊/醫生）、地主拘留免租、音樂家打賞、拍賣不存在。**升級鎖（D-035）**：購買後 `upgrade_unlocked=false`、一般升級回 `upgrade_locked` 且不列合法命令、建築師主動不可繞過、再次抵達發 `PropertyUpgradeUnlocked` 後可升級、交易轉讓重置、存讀檔保留。
 5. **拘留/醫院/荒島**：入獄（卡片/三雙骰/荒島格/醫院格）；付費逃脫（金額、現金不足不合法、拘留中不可 end_turn）；逃脫令；逃脫擲骰成功/失敗/刑滿釋放且不行走；醫院回合自動扣天數與消防員解除；消防員被動天數最低 1；三雙骰後立即下一玩家。
 6. **機場**：決策出現、飛往 6 個入口格扣 60、飛行員免費、現金不足 skip、抵達地產租金/購買、機場→購買 pending 鏈、skip。
 7. **卡片**：牌堆 24 張、抽牌/棄牌/重洗；全部效果型別：gain/lose、move_forward（含過起點/落點/購買鏈）、move_to_tile、go_to_jail/hospital/island、collect_from_each、pay_each、repair_fee（水電減半/免疫）、gain_item（隨機/滿背包 $80）、choice（pending 選擇後套用）；負面卡判定；幸運符抵銷；占卜師每圈一次重抽（同圈第二次不重抽、下圈可再用）；魔法師 gain +25%/loss −50%；卡片負面導致破產。
@@ -42,11 +42,12 @@
 3. 靜態搜尋：`GodotProject/Scripts` 無 C#/`.cs` 引用；Core 檔案無 `Node`/`SceneTree`/`FileAccess`/`OS.`/`Engine.`（loader 除外）；UI 腳本無硬編玩家可見中文字串（靜態 grep 抽樣 + 人工檢視）。
 4. Save/Load 工具測試：`godot --headless --path GodotProject --script res://Tools/save_load_check.gd`，涵蓋 round-trip、pending 保留、損壞 JSON／版本不符／checksum 竄改拒絕（ALL PASS）。
 5. MuseBot 素材驗證：`godot --headless --path GodotProject --script res://Tools/verify_musebot_assets.gd`，逐一確認 24 名正式角色（骨架＋ `ual_*` 動畫）與 20 件棋盤 GLB 可載入；manifest 以 `Tools/asset_audit.gd`＋`Tools/build_manifest.py` 由實際檔案再產生。
+6. 48 格站位檢查（2.0）：`godot --headless --path GodotProject --script res://Tools/check_board_stands.gd`，逐格確認 4 個 `stand_offsets` 齊全、兩兩間距 ≥0.55 m、離圓盤中心 ≤2.4 m（CI 亦跑此步）。
 
 ## 4. 實際桌面執行、截圖與 UI/UX 檢查
 
 - 以 Godot 桌面模式（非 headless）啟動遊戲，實際走過：主選單 → 新遊戲（2–4 人、角色選擇、難度）→ 一局真人操作直到 AI 回合與至少一次決策/收租/升級/銀行/商店/交易/卡片/拘留/存檔讀檔/結果畫面（若環境可操作；至少以自動化輸入腳本/測試工具驅動畫面）。
-- 截圖存 `artifacts/screens/*.png`：main_menu、new_game、gameplay_board、property_panel、decision_buy、card_drawn、bank_panel、merchant_shop、trade_panel、detained、game_over、save_load、settings（至少 8 張關鍵畫面，解析度 1920×1080 或環境允許）。
+- 截圖存 `artifacts/screens/*.png`：main_menu、new_game、gameplay_board、property_panel、assets_panel（2.0 資產總覽）、decision_buy、card_drawn、bank_panel、merchant_shop、trade_panel、detained、game_over、save_load、settings（至少 8 張關鍵畫面，1280×720 與 1920×1080 各驗一次，含設定頁三語與 CheckButton hover/focus 文字可讀、資產與地產面板資訊正確、Modal 可由關閉按鈕/Esc（非決策類）/點擊外側關閉）。
 - 人工視覺檢查：3D 棋盤在鏡頭下清楚、24 角色可辨識、六區色彩/地標、HUD 不遮擋棋盤中心、繁中文字無截斷/亂碼、按鈕狀態與 phase 一致、動畫佇列不阻斷輸入、無 console error、無過多空白/模板感。所有玩家可見文字需來自 Localization（檢查 en/ja 切換即時生效）。
 - 效能：`godot --path GodotProject -- --benchmark`（桌面模式），記錄 FPS 平均/最低、frame time、draw calls、primitives、video memory、renderer 與執行環境；目標 1920×1080 中階獨顯平均 ≥60 FPS（**Forward Plus**，正式 renderer，見 D-025）；若低於目標需提出優化或如實記錄。headless 測試效能另記。
 

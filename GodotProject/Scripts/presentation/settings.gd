@@ -20,7 +20,10 @@ const INPUT_ACTIONS := {
 	"focus_player": [KEY_F],
 	"open_bank": [KEY_B],
 	"open_trade": [KEY_T],
+	"open_assets": [KEY_A],
 }
+
+signal setting_changed(key: String, value: Variant)
 
 var values: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 
@@ -29,6 +32,7 @@ func _ready() -> void:
 	load_settings()
 	_apply_language()
 	_apply_display_mode()
+	_apply_volumes()
 
 func _register_input_actions() -> void:
 	for action in INPUT_ACTIONS.keys():
@@ -67,7 +71,19 @@ func set_value(key: String, value: Variant) -> void:
 		_apply_language()
 	elif key == "fullscreen":
 		_apply_display_mode()
+	elif key == "master_volume" or key == "sfx_volume":
+		_apply_volumes()
 	save_settings()
+	setting_changed.emit(key, value)
+
+
+func _apply_volumes() -> void:
+	var master := clampf(float(values.get("master_volume", 0.8)), 0.0, 1.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, master)))
+	var sfx_idx := AudioServer.get_bus_index("SFX")
+	if sfx_idx >= 0:
+		var sfx := clampf(float(values.get("sfx_volume", 0.8)), 0.0, 1.0)
+		AudioServer.set_bus_volume_db(sfx_idx, linear_to_db(maxf(0.0001, sfx)))
 
 func anim_speed() -> float:
 	return max(0.1, float(values.get("anim_speed", 1.0)))

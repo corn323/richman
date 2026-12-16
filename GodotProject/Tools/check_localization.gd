@@ -26,7 +26,8 @@ const EVENT_TYPES := [
 	"AirportFlightDeclined", "PlayerFlew", "MerchantStockRefreshed",
 	"MerchantVisited", "BankLoanTaken", "BankRepaid", "EmergencyLoanTaken",
 	"EmergencyLoanDue", "TradeProposed", "TradeResolved", "TradeDeclined",
-	"GameFinished", "TurnEffectExpired",
+	"GameFinished", "TurnEffectExpired", "PropertyUpgradeUnlocked",
+	"ForkRouteChosen", "SkillEffectApplied",
 ]
 
 ## docs/GAME_DESIGN.md section 5.1 stable error codes.
@@ -43,6 +44,7 @@ const ERROR_CODES := [
 	"invalid_params", "not_detained", "cannot_escape_hospital",
 	"cannot_end_turn", "trade_invalid", "no_pending_trade",
 	"emergency_loan_outstanding", "invalid_config", "data_missing",
+	"upgrade_locked",
 ]
 
 const PHASES := ["waiting_roll", "awaiting_decision", "awaiting_action", "finished"]
@@ -50,7 +52,7 @@ const DIFFICULTIES := ["easy", "normal", "hard"]
 const DETENTION_KINDS := ["jail", "island", "hospital"]
 const SAVE_ERRORS := ["corrupt", "version", "checksum", "missing", "invalid", "core"]
 const PANELS := ["property", "bank", "merchant", "trade", "card", "decision", "airport",
-	"detention", "skill", "item", "settings", "save", "load", "buy"]
+	"detention", "skill", "item", "settings", "save", "load", "buy", "assets"]
 
 func _initialize() -> void:
 	var keys := {}

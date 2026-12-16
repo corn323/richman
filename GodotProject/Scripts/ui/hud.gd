@@ -16,6 +16,9 @@ var _round_label: Label
 var _phase_label: Label
 var _player_label: Label
 var _turn_label: Label
+var _dice_label: Label
+var _hint_label: Label
+var _animating := false
 var _players_box: VBoxContainer
 var _log_box: VBoxContainer
 var _log_panel: PanelContainer
@@ -55,6 +58,8 @@ func _build() -> void:
 	top_row.add_child(_round_label)
 	_turn_label = _label("", "MutedLightLabel")
 	top_row.add_child(_turn_label)
+	_dice_label = _label("", "LightLabel")
+	top_row.add_child(_dice_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(spacer)
@@ -96,14 +101,25 @@ func _build() -> void:
 	_log_box.add_theme_constant_override("separation", 2)
 	log_margin.add_child(_log_box)
 
-	# --- action bar (bottom)
+	# --- current-turn hint (under the top bar, clear of the board centre)
+	_hint_label = _label("", "LightLabel")
+	_hint_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_hint_label.offset_left = -340
+	_hint_label.offset_right = 340
+	_hint_label.offset_top = 72
+	_hint_label.offset_bottom = 100
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.add_theme_font_size_override("font_size", 20)
+	add_child(_hint_label)
+
+	# --- action bar (bottom, stretches with the window)
 	var action_panel := PanelContainer.new()
 	action_panel.theme_type_variation = "DarkPanel"
 	action_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	action_panel.offset_top = -86
+	action_panel.offset_top = -84
 	action_panel.offset_bottom = -12
-	action_panel.offset_left = 220
-	action_panel.offset_right = -220
+	action_panel.offset_left = 12
+	action_panel.offset_right = -12
 	action_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(action_panel)
 	_action_bar = HBoxContainer.new()
@@ -112,6 +128,7 @@ func _build() -> void:
 	action_panel.add_child(_action_bar)
 	_add_action("roll_dice", "hud.roll", "PrimaryButton")
 	_add_action("end_turn", "hud.end_turn", "PrimaryButton")
+	_add_action("assets", "hud.assets", "")
 	_add_action("bank", "hud.bank", "GhostButton")
 	_add_action("merchant", "hud.shop", "GhostButton")
 	_add_action("trade", "hud.trade", "GhostButton")
@@ -124,8 +141,8 @@ func _build() -> void:
 	_camera_hint = _label("", "MutedLightLabel")
 	_camera_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_camera_hint.offset_left = 16
-	_camera_hint.offset_top = -34
-	_camera_hint.offset_bottom = -10
+	_camera_hint.offset_top = -112
+	_camera_hint.offset_bottom = -88
 	add_child(_camera_hint)
 	_skip_label = _label("", "LightLabel")
 	_skip_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -167,6 +184,8 @@ func _add_action(id: String, text_key: String, variation: String) -> void:
 	b.text = L.t(text_key)
 	b.theme_type_variation = variation
 	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(132, 44) if id in ["roll_dice", "end_turn"] else Vector2(96, 44)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(func() -> void: action_requested.emit(id, _find_legal_for(id)))
 	_action_bar.add_child(b)
 	_buttons[id] = {"button": b, "key": text_key}
@@ -200,7 +219,25 @@ func refresh(state: Dictionary, legal: Array) -> void:
 	if cur < players.size():
 		cur_name = _player_name(players[cur])
 	_player_label.text = cur_name
+	var pcol: Color = BoardView.PLAYER_COLORS[cur % BoardView.PLAYER_COLORS.size()] if players.size() > cur else Color.WHITE
+	_player_label.add_theme_color_override("font_color", pcol.lightened(0.45))
 	_phase_label.text = L.t("phase.%s" % str(state.get("phase", "waiting_roll")))
+	var dice: Array = state.get("last_dice", [0, 0]) if state.get("last_dice", null) is Array else [0, 0]
+	var dtotal := int(state.get("last_move_total", 0))
+	if dice.size() >= 2 and (int(dice[0]) > 0 or int(dice[1]) > 0) and dtotal > 0:
+		_dice_label.text = L.t("hud.dice", {"dice": "%d+%d" % [int(dice[0]), int(dice[1])], "total": dtotal})
+	else:
+		_dice_label.text = ""
+	var pending = state.get("pending", null)
+	var cur_is_human := cur < players.size() and bool((players[cur] as Dictionary).get("is_human", false))
+	if pending is Dictionary and int(pending.get("player_id", -1)) == 0:
+		_hint_label.text = L.t("hud.decision_needed")
+	elif cur_is_human and str(state.get("phase", "")) == "waiting_roll":
+		_hint_label.text = L.t("hud.your_turn")
+	elif cur_is_human and str(state.get("phase", "")) == "awaiting_action":
+		_hint_label.text = L.t("hud.actions")
+	else:
+		_hint_label.text = ""
 	_refresh_players(players, cur)
 	_refresh_buttons()
 	_camera_hint.text = L.t("hud.camera_hint")
@@ -220,22 +257,33 @@ func _refresh_players(players: Array, current: int) -> void:
 		var p: Dictionary = players[i]
 		var card := PanelContainer.new()
 		var is_cur := i == current
+		var is_human := bool(p.get("is_human", false))
+		var eliminated := bool(p.get("eliminated", false))
 		card.theme_type_variation = "CardPanel" if is_cur else "DarkPanel"
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if eliminated:
+			card.modulate.a = 0.55
+		if is_human and not eliminated:
+			card.mouse_filter = Control.MOUSE_FILTER_STOP
+			var pid := i
+			card.gui_input.connect(func(event: InputEvent) -> void:
+				if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+					action_requested.emit("assets", {}))
+		else:
+			card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var col: Color = BoardView.PLAYER_COLORS[i % BoardView.PLAYER_COLORS.size()]
 		var stripe := ColorRect.new()
 		stripe.color = col
-		stripe.custom_minimum_size = Vector2(6, 0)
+		stripe.custom_minimum_size = Vector2(8, 0)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		card.add_child(row)
 		row.add_child(stripe)
 		var info := VBoxContainer.new()
-		info.add_theme_constant_override("separation", 0)
+		info.add_theme_constant_override("separation", 1)
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
-		var headline := _label(_player_name(p) + ("  (" + L.t("ui.human") + ")" if bool(p.get("is_human", false)) else "  AI"), "" if is_cur else "LightLabel")
-		headline.add_theme_font_size_override("font_size", 17)
+		var headline := _label(_player_name(p) + ("  (" + L.t("ui.human") + ")" if is_human else "  AI"), "" if is_cur else "LightLabel")
+		headline.add_theme_font_size_override("font_size", 18)
 		info.add_child(headline)
 		var sub := _label("", "MutedLightLabel" if not is_cur else "SmallLabel")
 		var net := 0
@@ -243,26 +291,41 @@ func _refresh_players(players: Array, current: int) -> void:
 			net = int(session.get_net_worth(i))
 		var props := _count_properties(p)
 		var items: Array = p.get("items", [])
-		sub.text = "%s $%d   %s $%d   %s %d   %s %d/%d" % [
+		sub.text = "%s $%d   %s $%d" % [
 			L.t("hud.cash"), int(p.get("cash", 0)),
 			L.t("hud.net_worth"), net,
-			L.t("hud.properties"), props,
-			L.t("hud.items"), items.size(), 4,
 		]
 		info.add_child(sub)
+		var sub2 := _label("%s %d   %s %d/%d" % [
+			L.t("hud.properties"), props,
+			L.t("hud.items"), items.size(), 4,
+		], "MutedLightLabel" if not is_cur else "SmallLabel")
+		sub2.add_theme_font_size_override("font_size", 14)
+		info.add_child(sub2)
+		if is_human and not eliminated:
+			var cd := int(p.get("active_cooldown", 0))
+			var uses_left := int(p.get("active_uses_left", 0))
+			var skill_text := L.t("assets.skill_ready") if cd == 0 and uses_left > 0 else \
+				L.t("assets.skill_cooldown", {"n": cd}) if cd > 0 else \
+				L.t("assets.skill_used", {"n": uses_left})
+			var skill_label := _label(skill_text, "SmallLabel")
+			skill_label.add_theme_font_size_override("font_size", 13)
+			info.add_child(skill_label)
 		var extras: Array[String] = []
 		var debt := int(p.get("debt", 0))
-		if debt > 0:
-			extras.append("%s $%d" % [L.t("hud.debt"), debt])
+		var el = p.get("emergency_loan", null)
+		var el_due := int((el as Dictionary).get("amount_due", 0)) if el is Dictionary else 0
+		if debt + el_due > 0:
+			extras.append("%s $%d" % [L.t("hud.debt"), debt + el_due])
 		var det = p.get("detained", null)
 		if det is Dictionary:
 			extras.append(L.t("hud.detained", {"kind": L.t("detention.kind.%s" % str(det.get("kind", "jail"))),
 				"turns": int(det.get("turns_left", 0))}))
-		if bool(p.get("eliminated", false)):
-			extras.append("BANKRUPT")
+		if eliminated:
+			extras.append(L.t("hud.bankrupt"))
 		if not extras.is_empty():
 			var extra_label := _label("  ".join(extras), "DangerLabel")
-			extra_label.add_theme_font_size_override("font_size", 13)
+			extra_label.add_theme_font_size_override("font_size", 14)
 			info.add_child(extra_label)
 		_players_box.add_child(card)
 
@@ -282,6 +345,7 @@ func _refresh_buttons() -> void:
 	var human_active: bool = types.has("roll_dice") or types.has("end_turn") or types.has("merchant_buy") \
 		or types.has("propose_trade") or types.has("upgrade_property") or types.has("bank_loan") \
 		or types.has("bank_repay") or types.has("use_active_skill") or types.has("use_item")
+	var has_pending: bool = _state.get("pending", null) is Dictionary
 	for id in _buttons.keys():
 		var b: Button = _buttons[id]["button"]
 		match id:
@@ -289,6 +353,8 @@ func _refresh_buttons() -> void:
 				b.visible = types.has("roll_dice")
 			"end_turn":
 				b.visible = types.has("end_turn")
+			"assets":
+				b.disabled = is_empty(_state) or has_pending
 			"bank":
 				b.disabled = not (types.has("bank_loan") or types.has("bank_repay"))
 			"merchant":
@@ -306,6 +372,8 @@ func _refresh_buttons() -> void:
 		# hide main action buttons while an animation or decision is on screen
 		if id in ["roll_dice", "end_turn"]:
 			b.disabled = not human_active
+		if _animating and id != "pause":
+			b.disabled = true
 
 func is_empty(d: Dictionary) -> bool:
 	return d.is_empty()
@@ -385,9 +453,9 @@ func toast(text: String) -> void:
 	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.4)
 
 func set_animating(animating: bool) -> void:
+	_animating = animating
 	_skip_label.visible = animating
-	if animating:
-		_refresh_buttons()
+	_refresh_buttons()
 
 func set_ai_thinking(thinking: bool, player_name := "") -> void:
 	_ai_label.visible = thinking

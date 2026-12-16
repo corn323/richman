@@ -555,7 +555,12 @@ func clear_preview() -> void:
 		_preview_pawn = null
 
 # ------------------------------------------------------------ state sync
-func sync_state(state: Dictionary, data = null) -> void:
+## instant=true snaps pawns to their Core positions (load / final
+## correction after animation). instant=false updates buildings, flags,
+## rings and visibility only and leaves pawn transforms untouched, so the
+## animator can walk pawns from their pre-command spots along
+## PawnStepped events instead of teleporting them first.
+func sync_state(state: Dictionary, data = null, instant := true) -> void:
 	if state.is_empty():
 		return
 	var players: Array = state.get("players", [])
@@ -569,16 +574,21 @@ func sync_state(state: Dictionary, data = null) -> void:
 		var pos := int(p.get("position", 0))
 		if pid < _pawns.size() and pos >= 0 and pos < tile_positions.size():
 			var pawn: PawnView = _pawns[pid]
-			var target: Vector3 = _stand_pos(pos, pid)
-			if not _using_map_glb:
-				target += Vector3(0, SLAB_TOP, 0)
-			pawn.position = target
-			var next_dir := _board_direction(pos)
-			pawn.face_towards(next_dir)
+			if instant:
+				var target: Vector3 = _stand_pos(pos, pid)
+				if not _using_map_glb:
+					target += Vector3(0, SLAB_TOP, 0)
+				pawn.position = target
+				var next_dir := _board_direction(pos)
+				pawn.face_towards(next_dir)
 			pawn.visible = not bool(p.get("eliminated", false))
 			pawn.color = PLAYER_COLORS[pid % PLAYER_COLORS.size()]
 			if p.get("detained", null) != null:
-				pawn.play_emote("detained")
+				if not bool(pawn.get_meta("detained_shown", false)):
+					pawn.set_meta("detained_shown", true)
+					pawn.play_emote("detained")
+			else:
+				pawn.set_meta("detained_shown", false)
 	# current player ring
 	var cur := int(state.get("current_player_index", 0))
 	if players.size() > 0 and cur < players.size():
@@ -689,13 +699,36 @@ func tile_at_world(point: Vector3) -> int:
 			best = i
 	return best
 
+## Pick by intersecting the click ray with each tile's own ground height
+## (per-tile position.y from board data) instead of one fixed plane, so
+## selection matches the discs on the 48-tile Blender terrain.
+func tile_at_ray(from: Vector3, dir: Vector3) -> int:
+	if absf(dir.y) < 0.0001:
+		return -1
+	var best := -1
+	var best_d := 2.8 if _using_map_glb else 1.15
+	for i in tile_positions.size():
+		var tp: Vector3 = tile_positions[i]
+		var t := (tp.y - from.y) / dir.y
+		if t <= 0.0:
+			continue
+		var hit := from + dir * t
+		var d := Vector2(hit.x - tp.x, hit.z - tp.z).length()
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
 # ------------------------------------------------------------- animations
 func pawn_at(player_id: int) -> PawnView:
 	if player_id >= 0 and player_id < _pawns.size():
 		return _pawns[player_id]
 	return null
 
-func hop_pawn(player_id: int, to_index: int, duration := 0.28) -> void:
+## Walk one step to `to_index` at a ground speed derived from the actual
+## step distance, scaled by the animation-speed setting. The pawn plays
+## ual_Walk (rate matched in PawnView.walk_to) and keeps its feet down.
+func hop_pawn(player_id: int, to_index: int, duration := 0.28, speed := 1.0) -> void:
 	var pawn := pawn_at(player_id)
 	if pawn == null:
 		return
@@ -703,8 +736,9 @@ func hop_pawn(player_id: int, to_index: int, duration := 0.28) -> void:
 	if not _using_map_glb:
 		target += Vector3(0, SLAB_TOP, 0)
 	var dist := pawn.position.distance_to(target)
-	var dur := clampf(maxf(duration, dist * 0.085), 0.28, 0.75)
-	pawn.hop_to(target, dur)
+	var base_dur := clampf(dist / 3.4, 0.24, 0.85)
+	var dur := base_dur / maxf(0.25, speed)
+	pawn.walk_to(target, dur)
 	await get_tree().create_timer(dur).timeout
 
 func teleport_pawn(player_id: int, to_index: int, duration := 0.6) -> void:
@@ -715,17 +749,18 @@ func teleport_pawn(player_id: int, to_index: int, duration := 0.6) -> void:
 	var target: Vector3 = _stand_pos(to_index, player_id)
 	if not _using_map_glb:
 		target += Vector3(0, SLAB_TOP, 0)
+	var dir := target - from
+	pawn.face_towards(Vector3(dir.x, 0, dir.z))
 	var arc_h := maxf(2.4, from.distance_to(target) * 0.18)
 	var tw := create_tween()
 	tw.tween_method(func(t: float) -> void:
 		var p := from.lerp(target, t)
 		p.y += sin(t * PI) * arc_h
 		pawn.position = p
-		pawn.rotation.y = t * TAU
 	, 0.0, 1.0, duration)
 	await tw.finished
-	pawn.rotation.y = 0.0
 	pawn.position = target
+	pawn.rotation.z = 0.0
 	pawn.land_bounce()
 
 func floating_money(world_pos: Vector3, text: String, color: Color) -> void:
@@ -768,7 +803,8 @@ func roll_dice(a: int, b: int, duration := 0.9, at_pos := Vector3(0, 1.0, 0)) ->
 			die.basis = Basis(start_q.slerp(target_q, ease(t, 0.45)))
 		, 0.0, 1.0, duration)
 		tw.tween_property(die, "position:y", at_pos.y + 0.45, duration * 0.8).set_trans(Tween.TRANS_BOUNCE)
-	await get_tree().create_timer(duration + 0.05).timeout
+	# Hold the landed faces briefly so the result reads clearly.
+	await get_tree().create_timer(duration + 0.35).timeout
 
 func hide_dice() -> void:
 	for d in _dice:

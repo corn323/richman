@@ -117,6 +117,7 @@ static func _default_statuses() -> Dictionary:
 static func _default_prop_state(tile_index: int) -> Dictionary:
 	return {
 		"tile_index": tile_index, "owner_id": -1, "level": 0, "mortgaged": false,
+		"upgrade_unlocked": false,
 		"rent_bonus_pct": 0, "temporary_rent_bonus_pct": 0, "temporary_rent_turns": 0,
 		"temporary_rent_applied_turn": 0, "temporary_rent_owner_id": -1,
 		"protected_turns": 0, "protected_blocks_upgrade": false, "protected_applied_turn": 0,
@@ -259,7 +260,8 @@ static func _validate_state_shape(st: Dictionary, data_in: RefCounted) -> String
 		if int(p.get("cash", -1)) < 0 or int(p.get("debt", -1)) < 0:
 			return "invalid_state:negative_money"
 		var pos := int(p.get("position", -1))
-		if pos < 0 or pos > 31:
+		var board_n := (data_in.get("board") as Array).size()
+		if pos < 0 or (board_n > 0 and pos >= board_n):
 			return "invalid_state:position"
 		var items: Array = p.get("items", []) if p.get("items", null) is Array else []
 		if items.size() > int((data_in.get("config") as Dictionary).get("inventory_capacity", 4)):
@@ -287,6 +289,10 @@ static func _validate_state_shape(st: Dictionary, data_in: RefCounted) -> String
 			return "invalid_state:property_owner"
 		if bool(ps.get("mortgaged", false)) and lvl != 0:
 			return "invalid_state:property_mortgaged_level"
+		if ps.has("upgrade_unlocked") and not (ps["upgrade_unlocked"] is bool):
+			return "invalid_state:property_upgrade_unlocked"
+		if bool(ps.get("upgrade_unlocked", false)) and owner < 0:
+			return "invalid_state:property_upgrade_unlocked_unowned"
 	var decks: Dictionary = st["decks"] if st.get("decks", null) is Dictionary else {}
 	var all_cards: Dictionary = data_in.get("cards") as Dictionary
 	for deck in ["chance", "destiny"]:
@@ -364,10 +370,16 @@ static func _normalize_state(st: Dictionary, data_in: RefCounted) -> void:
 	var props_state: Dictionary = st.get("properties", {})
 	for pid in props_state.keys():
 		var ps: Dictionary = props_state[pid]
+		var had_unlock := ps.has("upgrade_unlocked")
 		var dflt := _default_prop_state(int(str(pid)))
 		for k in dflt.keys():
 			if not ps.has(k):
 				ps[k] = dflt[k]
+		if not had_unlock:
+			# Pre-rule saves: an upgraded property was necessarily unlocked.
+			ps["upgrade_unlocked"] = int(ps.get("level", 0)) > 0
+		if int(ps.get("owner_id", -1)) < 0:
+			ps["upgrade_unlocked"] = false
 		props_state[pid] = ps
 	st["properties"] = props_state
 	if not st.has("district_boosts") or not (st["district_boosts"] is Dictionary):
@@ -644,6 +656,7 @@ func _reset_prop_after_bankrupt(ps: Dictionary, new_owner: int) -> void:
 	ps["owner_id"] = new_owner
 	ps["level"] = 0
 	ps["mortgaged"] = false
+	ps["upgrade_unlocked"] = false
 	ps["rent_bonus_pct"] = 0
 	ps["temporary_rent_bonus_pct"] = 0
 	ps["temporary_rent_turns"] = 0
@@ -1176,6 +1189,9 @@ func _resolve_property_tile(pid: int, tile_index: int, ctx: Dictionary) -> Strin
 		_create_pending({"type": "buy_property", "player_id": pid, "tile_index": tile_index, "property_id": prop_id, "price": price, "discounted": discounted})
 		return "pending"
 	if owner == pid:
+		if not bool(ps.get("upgrade_unlocked", false)):
+			ps["upgrade_unlocked"] = true
+			_emit({"type": "PropertyUpgradeUnlocked", "player_id": pid, "property_id": prop_id, "tile_index": tile_index})
 		var cid := str(p.get("character_id", ""))
 		if cid == "vendor":
 			_gain_with_passive(pid, 15, "vendor_own", "vendor_own_bonus")
@@ -1524,6 +1540,23 @@ func _upgrade_cost(pid: int, prop_id: String) -> int:
 	return cost
 
 
+## Upgrade-lock rule (Richman 2.0): buying a property does NOT unlock
+## upgrading. The owner must land on the property again (a later
+## _resolve_property_tile with owner == pid) to set upgrade_unlocked.
+## Transfers reset it. Every upgrade path (normal + architect free
+## upgrade) must check this via _can_upgrade_ps / legal enumeration.
+func _can_upgrade_ps(ps: Dictionary) -> bool:
+	if not bool(ps.get("upgrade_unlocked", false)):
+		return false
+	if int(ps.get("level", 0)) >= 3:
+		return false
+	if bool(ps.get("mortgaged", false)):
+		return false
+	if int(ps.get("protected_turns", 0)) > 0 and bool(ps.get("protected_blocks_upgrade", false)):
+		return false
+	return true
+
+
 func _skill_gates_ok(pid: int) -> bool:
 	var p := _player(pid)
 	if bool(p.get("used_active_this_turn", false)):
@@ -1594,7 +1627,7 @@ func _property_action_cmds(pid: int) -> Array:
 		var ps := _prop_state(ks)
 		var spec := _prop_spec(ks)
 		var lvl := int(ps.get("level", 0))
-		if lvl < 3 and not bool(ps.get("mortgaged", false)) and not (int(ps.get("protected_turns", 0)) > 0 and bool(ps.get("protected_blocks_upgrade", false))) and int(p.get("cash", 0)) >= _upgrade_cost(pid, ks):
+		if _can_upgrade_ps(ps) and int(p.get("cash", 0)) >= _upgrade_cost(pid, ks):
 			out.append({"type": "upgrade_property", "player_id": pid, "property_id": ks})
 		if lvl >= 1:
 			out.append({"type": "sell_building", "player_id": pid, "property_id": ks})
@@ -1670,7 +1703,7 @@ func _skill_cmds(pid: int) -> Array:
 		"architect":
 			for k in _owned_pids(pid):
 				var ps := _prop_state(str(k))
-				if int(ps.get("level", 0)) < 3 and not bool(ps.get("mortgaged", false)) and not (int(ps.get("protected_turns", 0)) > 0 and bool(ps.get("protected_blocks_upgrade", false))):
+				if _can_upgrade_ps(ps):
 					var c3 := base.duplicate()
 					c3["params"] = {"property_id": str(k)}
 					out.append(c3)
@@ -2120,6 +2153,8 @@ func _handle_upgrade(pid: int, cmd: Dictionary) -> String:
 		return "property_protected"
 	if bool(ps.get("mortgaged", false)):
 		return "property_mortgaged"
+	if not bool(ps.get("upgrade_unlocked", false)):
+		return "upgrade_locked"
 	if int(ps.get("level", 0)) >= 3:
 		return "max_level"
 	var cost := _upgrade_cost(pid, prop_id)
@@ -2331,6 +2366,10 @@ func _handle_use_skill(pid: int, cmd: Dictionary) -> String:
 	if cid == "banker" and p.get("emergency_loan", null) != null:
 		return "emergency_loan_outstanding"
 	var params: Dictionary = cmd.get("params", {}) if cmd.get("params", null) is Dictionary else {}
+	if cid == "architect" and params.has("property_id"):
+		var aps := _prop_state(str(params["property_id"]))
+		if not aps.is_empty() and int(aps.get("owner_id", -1)) == pid and not bool(aps.get("upgrade_unlocked", false)):
+			return "upgrade_locked"
 	# validate via legal enumeration (timing + params) before consuming
 	var legal := _skill_cmds(pid)
 	var matched := false
@@ -2386,6 +2425,8 @@ func _apply_skill_effect(pid: int, cid: String, params: Dictionary) -> String:
 		"architect":
 			var prop_id := str(params.get("property_id", ""))
 			var ps := _prop_state(prop_id)
+			if not _can_upgrade_ps(ps):
+				return "upgrade_locked"
 			ps["level"] = int(ps.get("level", 0)) + 1
 			var stats: Dictionary = p.get("stats", {})
 			stats["upgrades"] = int(stats.get("upgrades", 0)) + 1
@@ -2620,6 +2661,7 @@ func _handle_resolve_decision(cmd: Dictionary) -> String:
 				ps["owner_id"] = pid
 				ps["level"] = 0
 				ps["mortgaged"] = false
+				ps["upgrade_unlocked"] = false
 				var stats: Dictionary = me.get("stats", {})
 				stats["properties_bought"] = int(stats.get("properties_bought", 0)) + 1
 				_emit({"type": "PropertyPurchased", "player_id": pid, "property_id": prop_id, "tile_index": int(pending.get("tile_index", -1)), "price": price})
@@ -2740,8 +2782,10 @@ func _handle_resolve_decision(cmd: Dictionary) -> String:
 			tp["cash"] = int(tp.get("cash", 0)) - int(request.get("cash", 0)) + int(offer.get("cash", 0))
 			for v in (offer.get("property_ids", []) as Array):
 				_prop_state(str(v))["owner_id"] = pid
+				_prop_state(str(v))["upgrade_unlocked"] = false
 			for v2 in (request.get("property_ids", []) as Array):
 				_prop_state(str(v2))["owner_id"] = from_id
+				_prop_state(str(v2))["upgrade_unlocked"] = false
 			_emit({"type": "TradeResolved", "accepted": true, "from_id": from_id, "target_id": pid, "offer": offer.duplicate(true), "request": request.duplicate(true)})
 			var proposer_bankrupt := _check_insolvent(from_id)
 			var target_bankrupt := false

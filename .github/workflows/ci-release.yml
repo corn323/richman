@@ -39,6 +39,12 @@ jobs:
       - name: Run localization key check
         run: '"$GODOT_BIN" --headless --path GodotProject --script res://Tools/check_localization.gd'
 
+      - name: Run MuseBot asset verification
+        run: '"$GODOT_BIN" --headless --path GodotProject --script res://Tools/verify_musebot_assets.gd'
+
+      - name: Run board stand check (48 tiles)
+        run: '"$GODOT_BIN" --headless --path GodotProject --script res://Tools/check_board_stands.gd'
+
       - name: Run 1,000-game simulation
         run: '"$GODOT_BIN" --headless --path GodotProject --script res://Tests/run_simulation.gd -- --games=1000 --seed=20261216'
 
@@ -116,7 +122,7 @@ jobs:
             "Richman Windows x64",
             "",
             "Run Richman.exe to start the game.",
-            "Controls: Space = roll dice, Enter = end turn, Esc = pause, right/middle drag = orbit camera, wheel = zoom, R = reset camera, F = focus current player.",
+            "Controls: Space = roll dice, Enter = end turn, Esc = pause, B = bank, T = trade, A = assets, right-drag = orbit camera, middle-drag = pan, wheel = zoom, R = reset camera, F = focus current player, left-click = select tile.",
             "",
             "Version: $version",
             "Git commit: $($env:GITHUB_SHA)",

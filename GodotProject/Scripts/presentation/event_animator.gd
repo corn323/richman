@@ -8,6 +8,7 @@ signal queue_finished
 signal event_played(event: Dictionary)
 signal card_shown(card_id: String, deck: String)
 signal focus_requested(world_pos: Vector3)
+signal follow_pawn_requested(pawn: Node3D)
 
 var board: BoardView
 var hud: Node
@@ -84,13 +85,22 @@ func _play_event(ev: Dictionary) -> void:
 		"DiceRolled":
 			var dice: Array = ev.get("dice", [1, 1])
 			var pawn := board.pawn_at(int(ev.get("player_id", 0)))
+			if pawn != null:
+				follow_pawn_requested.emit(pawn)
 			if pawn != null and str(ev.get("purpose", "normal")) == "normal":
 				pawn.play_emote("dice_throw")
-			await board.roll_dice(int(dice[0]), int(dice[1]), 0.8, pawn.position if pawn != null else Vector3(0, 1.0, 0))
+			await board.roll_dice(int(dice[0]), int(dice[1]), 0.8 / maxf(0.25, speed), pawn.position if pawn != null else Vector3(0, 1.0, 0))
 		"PawnStepped":
-			var duration: float = 0.26 / maxf(0.25, speed)
-			await board.hop_pawn(int(ev.get("player_id", 0)), int(ev.get("to", 0)), duration)
+			# Follow the pawn that is actually moving (still at its start
+			# spot), never the destination tile.
+			var step_pawn := board.pawn_at(int(ev.get("player_id", 0)))
+			if step_pawn != null:
+				follow_pawn_requested.emit(step_pawn)
+			await board.hop_pawn(int(ev.get("player_id", 0)), int(ev.get("to", 0)), 0.28, speed)
 		"PawnTeleported":
+			var tp_pawn := board.pawn_at(int(ev.get("player_id", 0)))
+			if tp_pawn != null:
+				follow_pawn_requested.emit(tp_pawn)
 			await board.teleport_pawn(int(ev.get("player_id", 0)), int(ev.get("to", 0)))
 		"SalaryCollected":
 			var amount := int(ev.get("amount", ev.get("base", 200)))
@@ -122,6 +132,9 @@ func _play_event(ev: Dictionary) -> void:
 			await _wait(0.35)
 		"PropertyUpgraded":
 			_celebrate_tile(_tile_of(ev), Color("#2f8fd8"))
+			await _wait(0.35)
+		"PropertyUpgradeUnlocked":
+			_celebrate_tile(_tile_of(ev), Color("#4fa65b"))
 			await _wait(0.35)
 		"BuildingSold":
 			_celebrate_tile(_tile_of(ev), Color("#8a97a3"))
@@ -162,7 +175,10 @@ func _play_event(ev: Dictionary) -> void:
 				pawn_f.play_emote("defeat")
 			await _wait(0.4)
 		"PlayerFlew":
-			await board.fly_plane(int(ev.get("from", 5)), int(ev.get("to", 1)), 1.0)
+			var fly_pawn := board.pawn_at(int(ev.get("player_id", 0)))
+			if fly_pawn != null:
+				follow_pawn_requested.emit(fly_pawn)
+			await board.fly_plane(int(ev.get("from", 5)), int(ev.get("to", 1)), 1.0 / maxf(0.25, speed))
 		"AirportFlightOffered":
 			await _wait(0.4)
 		"ActiveSkillUsed":
@@ -188,7 +204,7 @@ func _play_event(ev: Dictionary) -> void:
 			var pb := board.pawn_at(int(ev.get("player_id", 0)))
 			if pb != null:
 				pb.play_emote("defeat")
-				board.floating_money(pb.position, "BANKRUPT", Color("#e8634a"))
+				board.floating_money(pb.position, L.t("hud.bankrupt"), Color("#e8634a"))
 			await _wait(0.7)
 		"GameFinished":
 			for pawn in board.get_pawns():
@@ -219,7 +235,7 @@ func _play_event(ev: Dictionary) -> void:
 const KNOWN_QUIET := ["GameStarted", "TurnEnded", "TurnSkipped", "PurchaseDeclined",
 	"PurchaseUnavailable", "RentWaived", "CardDiscarded", "ItemEffectTriggered",
 	"AirportFlightDeclined", "EmergencyLoanTaken", "EmergencyLoanDue", "DeckReshuffled",
-	"MerchantStockRefreshed", "MerchantVisited"]
+	"MerchantStockRefreshed", "MerchantVisited", "ForkRouteChosen", "SkillEffectApplied"]
 
 func _celebrate_tile(tile_index: int, color: Color) -> void:
 	if tile_index < 0 or tile_index >= board.tile_positions.size():

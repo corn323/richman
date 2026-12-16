@@ -107,6 +107,7 @@
 - `base_rent = round_half_up(price × 0.10)`；`upgrade_cost = round_half_up(price × 0.50 / 5) × 5`。
 - 租金等級 `rent_levels = [base, round_half_up(base×2.2), round_half_up(base×4.0), round_half_up(base×6.0)]`，index＝building level（0–3）。
 - 升級：level 0→1→2→3，每次支付 `upgrade_cost`；最高 level 3（3 次升級，三級建築）。
+- **升級解鎖（Richman 2.0，D-035）**：地產狀態新增 `upgrade_unlocked`（bool）。購買成功時恒為 `false`，**購買當次抵達不可升級**（一般升級與建築師免費升級皆然，錯誤碼 `upgrade_locked`，且不出現在合法命令中）。所有權人**再次以落點結算抵達**該地產（擁有者分支 `_resolve_property_tile`，含骰子步行/卡片移動/機場飛行/傳送券/技能移動等一切經落點結算的抵達）時設為 `true` 並發 `PropertyUpgradeUnlocked` 事件，之後可正常升級。交易轉讓與破產轉移時新地主的 `upgrade_unlocked` 重置為 `false`，須再次抵達。此旗標參與存檔序列化（舊存檔缺欄位時：等級 >0 者補為 `true`，其餘 `false`）。整區全持仍**不**作為升級前提（維持原規格，D-035）。
 - 只有 level 0 且未抵押才可抵押；抵押得 `price×50%`，贖回付 `price×55%`，抵押中無租金且不可升級。
 - 賣建築：level ≥1 降 1 級，得 `upgrade_cost×50%`。
 - 整區加成：地主擁有同區 3 塊且 3 塊皆未抵押 → 該區每塊租金 +50%。
@@ -137,7 +138,7 @@
 
 - 落到無主地產且未被保護（`protected_turns <= 0`）→ pending `buy_property`。
 - 售價 `price`（房仲被動：`round_half_up(price × 0.9)`）。
-- `buy` 需現金 ≥ 售價；扣款、`owner_id=player`、`level=0`、`mortgaged=false`，事件 `PropertyPurchased`。現金不足回 `insufficient_cash`，只能 `decline`（事件 `PurchaseDeclined`）；不拍賣。
+- `buy` 需現金 ≥ 售價；扣款、`owner_id=player`、`level=0`、`mortgaged=false`、`upgrade_unlocked=false`（D-035：首次抵達不可立即升級），事件 `PropertyPurchased`。現金不足回 `insufficient_cash`，只能 `decline`（事件 `PurchaseDeclined`）；不拍賣。
 - 機場飛抵的地產同樣觸發購買；pending 一次只有一個，可有 `airport_flight` → `buy_property` 鏈。
 
 ### 3.3 租金公式（唯一順序）
@@ -250,7 +251,7 @@
 
 | 命令 | 合法條件與效果 | 事件 |
 |---|---|---|
-| `upgrade_property{property_id}` | 自己擁有、level<3、未抵押、非保護禁止升級、現金 ≥ 費用、未被拘留（正常 awaiting_action）。費用 `upgrade_cost`；建築師被動 ×0.8 四捨五入。自願付款不可自動處分；扣款後 level+=1。 | `PropertyUpgraded` |
+| `upgrade_property{property_id}` | 自己擁有、`upgrade_unlocked=true`（D-035）、level<3、未抵押、非保護禁止升級、現金 ≥ 費用、未被拘留（正常 awaiting_action）。費用 `upgrade_cost`；建築師被動 ×0.8 四捨五入。自願付款不可自動處分；扣款後 level+=1。未解鎖回 `upgrade_locked`。 | `PropertyUpgraded` |
 | `sell_building{property_id}` | 自己擁有、level≥1；level−1，得 `upgrade_cost×50%`。 | `BuildingSold` |
 | `mortgage_property{property_id}` | 自己擁有、level==0、未抵押；得 `price×50%`，設 mortgaged=true。 | `PropertyMortgaged` |
 | `redeem_property{property_id}` | 自己擁有、mortgaged=true、現金 ≥ `price×55%`；扣款、設 false。 | `PropertyRedeemed` |
@@ -274,7 +275,7 @@
 - 建立 pending：`{type:\"trade_offer\", decision_id, player_id:target_id, from_id:提案人, offer, request}`，phase=`awaiting_decision`。事件 `TradeProposed`。
 - 回應：`resolve_decision{player_id:target_id, decision_id, choice:\"accept\"|\"decline\"}`（choice 也可為 `{decision:\"accept\"}`？規格統一字串 `\"accept\"`/`\"decline\"`）。
   - `decline`：事件 `TradeDeclined`、`TradeResolved{accepted:false}`；清 pending；phase 回到提案人的 `awaiting_action`（若提案人仍存活）。
-  - `accept`：重新驗證雙方存活、地產所有權/未抵押/未受保護、現金足夠（offer.cash、request.cash）；若失效 → 視同 `decline` 且事件 `TradeResolved{accepted:false, reason:\"invalid\"}`。有效 → 交換現金與地產 owner_id（地產 level/永久加成/暫時狀態保留；成交後兩塊地產的 `protected` 不應存在因不可交易保護中；district boost 不受影響）；事件 `TradeResolved{accepted:true, from_id, target_id, ...}`。
+  - `accept`：重新驗證雙方存活、地產所有權/未抵押/未受保護、現金足夠（offer.cash、request.cash）；若失效 → 視同 `decline` 且事件 `TradeResolved{accepted:false, reason:\"invalid\"}`。有效 → 交換現金與地產 owner_id（地產 level/永久加成/暫時狀態保留；`upgrade_unlocked` 重置為 false 由新地主再次抵達後解鎖（D-035）；成交後兩塊地產的 `protected` 不應存在因不可交易保護中；district boost 不受影響）；事件 `TradeResolved{accepted:true, from_id, target_id, ...}`。
 - 交易後對雙方做 `debt > total_assets` 償付檢查（若有債務且資不抵債 → 破產至銀行，見第 8 節）；若破產影響當前玩家，流程需安全轉到下一存活玩家。
 - AI 對 AI 的提案也走同一流程：AI 控制器負責呼叫 `resolve_decision`（決策者 target）模擬接受/拒絕。
 - 破產與交易不觸發任何落點、租金、小偷。
@@ -460,7 +461,7 @@
 | 2 | `banker` | 銀行家 | 貸款額度比例 50%、銀行貸款利率 5%；過起點另得存款利息 `min(100, round_half_up(現金×0.05))`。 | 緊急貸款：得 $300，3 個自己回合後（`turns_taken+3` 的回合開始）付 $345；未清時不可再用；待骰/行動（拘留中亦可用）；CD7/2。 |
 | 3 | `vendor` | 夜市攤主 | 停在自己的地產或特殊格（非地產且 idx≠0，含角落/設施）得 $15。 | 攤位特調：3 回合內對手停自己的地產額外 +$25（定額租金加成）；行動；CD4/3。 |
 | 4 | `investor` | 投資客 | 過起點得 `min(120, 12 × 擁有地產數)`。 | 區域炒作：指定 `district_id`，3 回合內該區所有地產租金 +40%（含自己）；行動；CD6/3。 |
-| 5 | `architect` | 建築師 | 升級費用 ×0.8（四捨五入）。 | 免費藍圖：指定自己擁有的地產免費升 1 級（需 level<3、未抵押、不被保護）；行動；CD6/3。 |
+| 5 | `architect` | 建築師 | 升級費用 ×0.8（四捨五入）。 | 免費藍圖：指定自己擁有的地產免費升 1 級（需 `upgrade_unlocked=true`、level<3、未抵押、不被保護；與一般升級同一把鎖，D-035）；行動；CD6/3。 |
 | 6 | `plumber` | 水電師傅 | 維修類費用（repair_fee）×0.5（四捨五入）。 | 管線專家：得 `min(200, 20 × 總建築等級)`，並使下次維修費免疫（消耗，費用視為 0）；行動；CD5/3。 |
 | 7 | `farmer` | 農夫 | 過起點得 `min(160, 20 × 擁有且 level≤1 的地產數)`。 | 收成：得 `min(200, 25 × 擁有且 level≤1 的地產數)`；行動；CD5/3。 |
 | 8 | `designer` | 室內設計師 | 自己 level 2 或 3 的地產租金 +15%。 | 空間改造：指定自己擁有的地產，永久 `rent_bonus_pct += 20`（每塊限一次，已加過不可再選）；行動；CD6/3。 |
